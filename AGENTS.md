@@ -217,7 +217,8 @@ real climbing data.
 - Bump `manifest.json` `version` for each release pushed to `main`; App² offers the update from
   GitHub (`javiercmh/b-log`, branch `main`). Semantic versioning: **minor** for a new feature,
   **patch** for a fix or polish with no new feature, **major** only for a change that breaks
-  existing `data/*.json` files or removes a feature. Docs-only or tooling-only changes don't bump.
+  existing saved data (`data/*.json` files the app can no longer read as before); removing or
+  reworking a rarely used option is not major. Docs-only or tooling-only changes don't bump.
 - Chart colours are the gym's own difficulty colours (identity is fixed by the gym), so the
   chart always pairs them with names: legend, tap details and the table view. Results are told
   apart by shape (halo = flash, solid ring = sent, dashed ring = tried), never by colour alone.
