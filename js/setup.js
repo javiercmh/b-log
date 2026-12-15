@@ -4,8 +4,8 @@
 
 import * as store from './store.js';
 import { createMap, renderMapLegend, mapThumb } from './map.js';
-import { $, h, toast, attempt, applyTheme } from './dom.js';
-import { save, share } from './bridge.js';
+import { $, h, toast, attempt, applyTheme, resolvedTheme } from './dom.js';
+import { save, share, hostSettings, updates } from './bridge.js';
 import { BUILT_IN_GYMS } from './gyms.js';
 
 const PAGES = {
@@ -19,6 +19,11 @@ const THEME_LABEL = { system: 'System', light: 'Light', dark: 'Dark' };
 
 let map = null;
 let page = null;   // null = the list
+let hasAvailableUpdate = false;
+
+function themeOptions() {
+  return { theme: resolvedTheme(store.settings.theme), followSystem: store.settings.theme === 'system' };
+}
 
 export function init() {
   map = createMap($('setup-map'), null);
@@ -60,6 +65,24 @@ export function init() {
       render();
     };
   }
+
+  $('btn-host-backup')?.addEventListener('click', () => {
+    hostSettings.openBackup(themeOptions()).catch((err) => toast(err.message));
+  });
+  $('btn-host-permissions')?.addEventListener('click', () => {
+    hostSettings.openPermissions(themeOptions()).catch((err) => toast(err.message));
+  });
+  $('btn-host-updates')?.addEventListener('click', () => {
+    updates.open().catch((err) => toast(err.message));
+  });
+
+  window.addEventListener('app2:settings', refreshHostControls);
+  window.addEventListener('chimera:settings', refreshHostControls);
+  window.addEventListener('app2:updates', refreshHostControls);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshHostControls();
+  });
+  refreshHostControls();
 }
 
 /** Opens a sub-page by name, or the list with null. Opening the Setup tab always shows the list. */
@@ -74,7 +97,53 @@ export function openPage(name) {
     $('sub-context').textContent = ctx === 'gym' ? (store.gym.name || 'Your gym') : ctx;
   }
   render();
+  if (page === 'app') refreshHostControls();
   window.scrollTo(0, 0);
+}
+
+export async function refreshHostControls() {
+  const section = $('host-app-section');
+  const backupBtn = $('btn-host-backup');
+  const permBtn = $('btn-host-permissions');
+  const updatesBtn = $('btn-host-updates');
+  const updatesSub = $('host-updates-sub');
+  if (!section) return;
+
+  let status = null;
+  if (hostSettings.available) {
+    status = await hostSettings.status().catch(() => null);
+  }
+  const showBackup = Boolean(status?.backup);
+  const showPermissions = Boolean(status?.permissions);
+  const showUpdates = Boolean(updates.available);
+
+  if (backupBtn) backupBtn.hidden = !showBackup;
+  if (permBtn) permBtn.hidden = !showPermissions;
+  if (updatesBtn) updatesBtn.hidden = !showUpdates;
+
+  let updateInfo = null;
+  if (showUpdates) {
+    updateInfo = await updates.status().catch(() => null);
+    if (updatesSub) {
+      if (updateInfo?.availableVersion) updatesSub.textContent = `App update v${updateInfo.availableVersion} available`;
+      else if (updateInfo?.hostAvailableVersion) updatesSub.textContent = `App² v${updateInfo.hostAvailableVersion} available`;
+      else if (updateInfo?.version) updatesSub.textContent = `Version ${updateInfo.version}`;
+      else updatesSub.textContent = 'Check for subapp or App² updates';
+    }
+  }
+
+  hasAvailableUpdate = Boolean(updateInfo?.availableVersion || updateInfo?.hostAvailableVersion);
+  const visibleRows = [backupBtn, permBtn, updatesBtn].filter((el) => el && !el.hidden);
+  visibleRows.forEach((el, index) => { el.style.borderTop = index === 0 ? 'none' : ''; });
+  section.hidden = visibleRows.length === 0;
+  renderRowApp();
+}
+
+function renderRowApp() {
+  const rowApp = $('row-app');
+  if (!rowApp) return;
+  const base = `Appearance: ${THEME_LABEL[store.settings.theme]}`;
+  rowApp.textContent = hasAvailableUpdate ? `${base} · Update available` : base;
 }
 
 /** Opens the "Add a gym" sheet: the built-in gyms, plus uploading a layout file. */
@@ -227,7 +296,7 @@ export function render() {
   $('row-grades').setAttribute('aria-label', `Easiest to hardest: ${store.gym.grades.map((g) => g.name).join(', ')}`);
   $('row-holds').replaceChildren(strip(store.colours('holds')));
   $('row-holds').setAttribute('aria-label', store.colours('holds').map((c) => c.name).join(', '));
-  $('row-app').textContent = `Appearance: ${THEME_LABEL[store.settings.theme]}`;
+  renderRowApp();
   renderUpdate();
 
   if (page === 'walls') {

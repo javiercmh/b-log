@@ -35,6 +35,16 @@ progress.init();
 setup.init();
 
 for (const tab of document.querySelectorAll('.tab')) tab.onclick = () => show(tab.dataset.pane);
+
+window.addEventListener('app2:open-settings', () => {
+  show('setup');
+  setup.openPage('app');
+});
+if (window.app2OpenSettingsRequested) {
+  window.app2OpenSettingsRequested = false;
+  show('setup');
+  setup.openPage('app');
+}
 $('go-setup').onclick = () => { show('setup'); setup.openAddGym(); };
 
 document.addEventListener('visibilitychange', () => {

@@ -1,5 +1,7 @@
 // dom.js — small DOM helpers shared by the screens: element lookup, builders and the toast.
 
+import { hostSettings } from './bridge.js';
+
 export const $ = (id) => document.getElementById(id);
 
 /** Creates an element with properties/attributes and children. Text goes through textContent. */
@@ -64,7 +66,26 @@ export function namedSwatch(colour, checked, onClick, badge = 0) {
 }
 
 /** 'system' follows the phone's light/dark mode; 'light' and 'dark' force it (see style.css). */
+const THEME_MEDIA = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window.matchMedia('(prefers-color-scheme: dark)')
+  : null;
+let activeThemeMode = 'system';
+let themeMediaListening = false;
+
+export function resolvedTheme(theme = activeThemeMode) {
+  if (theme === 'light' || theme === 'dark') return theme;
+  return THEME_MEDIA?.matches ? 'dark' : 'light';
+}
+
 export function applyTheme(theme) {
-  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  activeThemeMode = theme === 'light' || theme === 'dark' ? theme : 'system';
+  if (activeThemeMode === 'light' || activeThemeMode === 'dark') document.documentElement.dataset.theme = activeThemeMode;
   else delete document.documentElement.dataset.theme;
+  if (!themeMediaListening && THEME_MEDIA?.addEventListener) {
+    themeMediaListening = true;
+    THEME_MEDIA.addEventListener('change', () => {
+      if (activeThemeMode === 'system') hostSettings.syncTheme(resolvedTheme('system'), true);
+    });
+  }
+  hostSettings.syncTheme(resolvedTheme(activeThemeMode), activeThemeMode === 'system');
 }

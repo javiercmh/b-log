@@ -356,20 +356,31 @@ if (UPDATES) UPDATES.onmessage = event => {
   if (!pending) return;
   clearTimeout(pending.timer);
   updateRequests.delete(result.id);
-  pending.resolve(Boolean(result.opened));
+  if (result.error) {
+    pending.reject(Object.assign(new Error(result.error.message || 'Update request failed.'), { code: result.error.code || 'unavailable' }));
+  } else if (pending.action === 'status') {
+    pending.resolve(result.value ?? null);
+  } else {
+    pending.resolve(Boolean(result.opened ?? result.value));
+  }
 };
+function updateCommand(action) {
+  if (!UPDATES) return Promise.reject(new Error('App updates require a supported App² host.'));
+  const id = `update-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { updateRequests.delete(id); reject(new Error('Update review did not open.')); }, 10000);
+    updateRequests.set(id, { action, resolve, reject, timer });
+    try { UPDATES.postMessage(JSON.stringify({ id, action })); }
+    catch (error) { clearTimeout(timer); updateRequests.delete(id); reject(error); }
+  });
+}
 export const updates = {
   available: Boolean(UPDATES),
-  open() {
-    if (!UPDATES) return Promise.reject(new Error('App updates require a supported App² host.'));
-    const id = `update-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { updateRequests.delete(id); reject(new Error('Update review did not open.')); }, 10000);
-      updateRequests.set(id, { resolve, timer });
-      try { UPDATES.postMessage(JSON.stringify({ id, action: 'open' })); }
-      catch (error) { clearTimeout(timer); updateRequests.delete(id); reject(error); }
-    });
-  }
+  status: () => {
+    if (!UPDATES || !window.AppSettings) return Promise.resolve(null);
+    return updateCommand('status');
+  },
+  open: () => updateCommand('open')
 };
 
 // Native speech; the language always comes from the subapp.
@@ -517,6 +528,20 @@ export const save = {
   availability: () => saveChannel.available ? saveChannel.command('availability') : Promise.resolve({available: false, file: false}),
   text: options => saveChannel.command('text', options),
   file: options => saveChannel.command('file', options)
+};
+
+// Host-managed settings (theme sync, data backup, permissions, and notifications).
+const settingsChannel = hostChannel('AppSettings', 'Settings');
+export const hostSettings = {
+  available: settingsChannel.available,
+  status: () => settingsChannel.command('status'),
+  openBackup: options => settingsChannel.command('backup', options),
+  openPermissions: options => settingsChannel.command('permissions', options),
+  openNotifications: options => settingsChannel.command('notifications', options),
+  syncTheme: (theme, followSystem = false) => {
+    if (!settingsChannel.available) return Promise.resolve(false);
+    return settingsChannel.command('theme', { theme, followSystem: Boolean(followSystem) }).catch(() => false);
+  }
 };
 
 // Hides Android's floating text-selection menu for this page load. Selection handles and

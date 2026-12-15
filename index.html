@@ -172,14 +172,34 @@
         <button id="hold-add" class="btn ghost">+ Hold colour</button>
       </div>
 
-      <div class="card" data-page="app" hidden>
-        <p class="sheet-label">Appearance</p>
-        <div class="segmented wide" id="theme-picker" role="radiogroup" aria-label="Appearance">
-          <button class="seg" data-theme-choice="system" role="radio">System</button>
-          <button class="seg" data-theme-choice="light" role="radio">Light</button>
-          <button class="seg" data-theme-choice="dark" role="radio">Dark</button>
+      <div class="col" data-page="app" hidden>
+        <div class="card">
+          <p class="sheet-label">Appearance</p>
+          <div class="segmented wide" id="theme-picker" role="radiogroup" aria-label="Appearance">
+            <button class="seg" data-theme-choice="system" role="radio">System</button>
+            <button class="seg" data-theme-choice="light" role="radio">Light</button>
+            <button class="seg" data-theme-choice="dark" role="radio">Dark</button>
+          </div>
+          <p class="muted">System follows your phone's light or dark mode.</p>
         </div>
-        <p class="muted">System follows your phone's light or dark mode.</p>
+
+        <div class="card set-group" id="host-app-section" hidden>
+          <button type="button" class="set-row" id="btn-host-backup" hidden>
+            <span class="set-ico" aria-hidden="true">💾&#xFE0E;</span>
+            <span class="set-main"><span class="set-title">Backup &amp; restore</span><span class="set-sub">Export or restore your climbs and settings as JSON</span></span>
+            <span class="set-chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="set-row" id="btn-host-permissions" hidden>
+            <span class="set-ico" aria-hidden="true">🛡️&#xFE0E;</span>
+            <span class="set-main"><span class="set-title">Permissions</span><span class="set-sub">Manage app access in App²</span></span>
+            <span class="set-chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="set-row" id="btn-host-updates" hidden>
+            <span class="set-ico" aria-hidden="true">⬆&#xFE0E;</span>
+            <span class="set-main"><span class="set-title">App updates</span><span class="set-sub" id="host-updates-sub">Check for subapp or App² updates</span></span>
+            <span class="set-chev" aria-hidden="true">›</span>
+          </button>
+        </div>
       </div>
     </div>
   </section>
