@@ -69,9 +69,6 @@ export function init() {
   $('btn-host-backup')?.addEventListener('click', () => {
     hostSettings.openBackup(themeOptions()).catch((err) => toast(err.message));
   });
-  $('btn-host-permissions')?.addEventListener('click', () => {
-    hostSettings.openPermissions(themeOptions()).catch((err) => toast(err.message));
-  });
   $('btn-host-updates')?.addEventListener('click', () => {
     updates.open().catch((err) => toast(err.message));
   });
@@ -104,7 +101,6 @@ export function openPage(name) {
 export async function refreshHostControls() {
   const section = $('host-app-section');
   const backupBtn = $('btn-host-backup');
-  const permBtn = $('btn-host-permissions');
   const updatesBtn = $('btn-host-updates');
   const updatesSub = $('host-updates-sub');
   if (!section) return;
@@ -114,11 +110,9 @@ export async function refreshHostControls() {
     status = await hostSettings.status().catch(() => null);
   }
   const showBackup = Boolean(status?.backup);
-  const showPermissions = Boolean(status?.permissions);
   const showUpdates = Boolean(updates.available);
 
   if (backupBtn) backupBtn.hidden = !showBackup;
-  if (permBtn) permBtn.hidden = !showPermissions;
   if (updatesBtn) updatesBtn.hidden = !showUpdates;
 
   let updateInfo = null;
@@ -133,7 +127,7 @@ export async function refreshHostControls() {
   }
 
   hasAvailableUpdate = Boolean(updateInfo?.availableVersion || updateInfo?.hostAvailableVersion);
-  const visibleRows = [backupBtn, permBtn, updatesBtn].filter((el) => el && !el.hidden);
+  const visibleRows = [backupBtn, updatesBtn].filter((el) => el && !el.hidden);
   visibleRows.forEach((el, index) => { el.style.borderTop = index === 0 ? 'none' : ''; });
   section.hidden = visibleRows.length === 0;
   renderRowApp();

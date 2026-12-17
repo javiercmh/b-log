@@ -536,8 +536,6 @@ export const hostSettings = {
   available: settingsChannel.available,
   status: () => settingsChannel.command('status'),
   openBackup: options => settingsChannel.command('backup', options),
-  openPermissions: options => settingsChannel.command('permissions', options),
-  openNotifications: options => settingsChannel.command('notifications', options),
   syncTheme: (theme, followSystem = false) => {
     if (!settingsChannel.available) return Promise.resolve(false);
     return settingsChannel.command('theme', { theme, followSystem: Boolean(followSystem) }).catch(() => false);
