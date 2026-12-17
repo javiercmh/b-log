@@ -124,6 +124,7 @@ Pure logic lives in `geometry.js` and `stats.js` so it can be unit tested in Nod
 | `js/app.js` | Entry point: loads the store, applies the theme, shows the damaged-file banner, tab switching, day rollover on `visibilitychange`. |
 | `js/climb.js` | Climb screen: day switcher, palette with counts, day tally, tap handling (pin hit test → edit, wall snap → log), sheet with pin-preview outcomes, day summary. |
 | `js/setup.js` | Setup screen: "Add your gym" card and picker sheet when no gym is loaded, row list and sub-pages, layout load/upload/save/share and updates, drag-to-reorder colour lists, app settings. |
+| `js/backup.js` | The app's own Backup & restore dialog over the host's file pickers, copied from the starter template. |
 | `js/progress.js` | Progress screen: comparison tiles, SVG stacked bar chart, legend, details, table, tops by colour. |
 | `js/map.js` | SVG renderer in grid units (`viewBox`), tap → grid coordinates, pin icon for the sheet, static gym thumbnail (`mapThumb`). Receives data; never reads the store. |
 | `js/geometry.js` | Pure: snap to wall/grid, nearest pin, polyline midpoint, wall extent. |

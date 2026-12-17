@@ -536,6 +536,13 @@ export const hostSettings = {
   available: settingsChannel.available,
   status: () => settingsChannel.command('status'),
   openBackup: options => settingsChannel.command('backup', options),
+  // Data backup drawn by the app: status().dataBackup === true. exportData() → {saved} | {cancelled};
+  // chooseRestore() → {token, files} | {cancelled}; applyRestore(token) reloads the page, after which
+  // restoreResult() reports {restored} once.
+  exportData: () => settingsChannel.command('exportData'),
+  chooseRestore: () => settingsChannel.command('chooseRestore'),
+  applyRestore: token => settingsChannel.command('applyRestore', {token}),
+  restoreResult: () => settingsChannel.command('restoreResult'),
   syncTheme: (theme, followSystem = false) => {
     if (!settingsChannel.available) return Promise.resolve(false);
     return settingsChannel.command('theme', { theme, followSystem: Boolean(followSystem) }).catch(() => false);

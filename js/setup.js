@@ -7,6 +7,7 @@ import { createMap, renderMapLegend, mapThumb } from './map.js';
 import { $, h, toast, attempt, applyTheme, resolvedTheme } from './dom.js';
 import { save, share, hostSettings, updates } from './bridge.js';
 import { BUILT_IN_GYMS } from './gyms.js';
+import { createBackupDialog } from './backup.js';
 
 const PAGES = {
   walls: { title: 'Map & walls', context: 'gym' },
@@ -20,6 +21,8 @@ const THEME_LABEL = { system: 'System', light: 'Light', dark: 'Dark' };
 let map = null;
 let page = null;   // null = the list
 let hasAvailableUpdate = false;
+// Whether the host supplies only the file pickers, leaving the backup screen to this app.
+let ownsBackup = false;
 
 function themeOptions() {
   return { theme: resolvedTheme(store.settings.theme), followSystem: store.settings.theme === 'system' };
@@ -66,8 +69,14 @@ export function init() {
     };
   }
 
+  const backup = createBackupDialog({
+    hostSettings, toast,
+    classes: { dialog: 'sheet', body: 'sheet-body', actions: 'row', primary: 'btn primary', secondary: 'btn ghost', danger: 'btn danger' }
+  });
+  if (hostSettings.available) backup.report();
   $('btn-host-backup')?.addEventListener('click', () => {
-    hostSettings.openBackup(themeOptions()).catch((err) => toast(err.message));
+    if (ownsBackup) backup.open();
+    else hostSettings.openBackup(themeOptions()).catch((err) => toast(err.message));
   });
   $('btn-host-updates')?.addEventListener('click', () => {
     updates.open().catch((err) => toast(err.message));
@@ -110,6 +119,7 @@ export async function refreshHostControls() {
     status = await hostSettings.status().catch(() => null);
   }
   const showBackup = Boolean(status?.backup);
+  ownsBackup = status?.dataBackup === true;
   const showUpdates = Boolean(updates.available);
 
   if (backupBtn) backupBtn.hidden = !showBackup;
