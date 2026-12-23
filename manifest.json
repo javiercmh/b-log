@@ -1,7 +1,7 @@
 {
   "name": "B-log",
   "short_name": "B-log",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "templateVersion": 3,
   "description": "Boulder logbook: draw your gym, tap a wall to log a send by colour, and track your progress",
   "author": "Javier Melo",
@@ -45,6 +45,7 @@
       "index.html",
       "css/style.css",
       "js/app.js",
+      "js/backup.js",
       "js/bridge.js",
       "js/climb.js",
       "js/dom.js",
