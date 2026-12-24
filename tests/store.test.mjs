@@ -7,7 +7,9 @@ let failWrites = false;
 globalThis.window = {
   AndroidStorage: {
     readFile: (name) => files.get(name) ?? '',
-    writeFile: (name, text) => { if (failWrites) return false; files.set(name, text); return true; }
+    writeFile: (name, text) => { if (failWrites) return false; files.set(name, text); return true; },
+    listFiles: () => JSON.stringify([{ name: 'index.html', size: 1 },
+      ...[...files].map(([name, text]) => ({ name, size: text.length }))])
   }
 };
 const store = await import('../js/store.js');
@@ -450,4 +452,38 @@ test('a two-colour hold is a copy, named after its second colour until renamed',
   assert.equal(store.hold(added.id).name, 'Zebra');
   store.load();
   assert.equal(store.hold(added.id).color2, '#facc15');
+});
+
+test('a failed read is not taken for a missing file, so nothing overwrites it', () => {
+  const read = window.AndroidStorage.readFile;
+  files.set(store.FILES.sends, '[]');
+  window.AndroidStorage.readFile = () => '';
+  try {
+    store.load();
+    assert.ok(store.corrupt.has(store.FILES.sends));
+    assert.ok(!store.corrupt.has(store.FILES.gym));   // not listed: really missing
+    assert.throws(() => store.addSend({ date: '2026-11-24', gradeId: 'g_red', wallId: 'w', x: 0, y: 0, result: 'sent' }));
+    assert.equal(files.get(store.FILES.sends), '[]');
+  } finally {
+    window.AndroidStorage.readFile = read;
+  }
+});
+
+test('an empty listing inside the host is a failed read', () => {
+  const list = window.AndroidStorage.listFiles;
+  window.AndroidStorage.listFiles = () => '[]';
+  try {
+    store.load();
+    assert.equal(store.corrupt.size, 3);
+  } finally {
+    window.AndroidStorage.listFiles = list;
+  }
+});
+
+test('the Chimera seed defaults match the seed files', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const json = async (path) => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url)));
+  const { app2Update } = await json('manifest.json');
+  assert.deepEqual(Object.keys(app2Update.seedDefaults), app2Update.seedFiles);
+  for (const path of app2Update.seedFiles) assert.deepEqual(app2Update.seedDefaults[path], await json(path));
 });

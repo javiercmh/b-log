@@ -48,13 +48,24 @@ export let gym = structuredClone(DEFAULT_GYM);
 export let sends = [];
 export let settings = structuredClone(DEFAULT_SETTINGS);
 
-/** Files that exist but could not be parsed. They are never overwritten. */
+/** Files that exist but could not be read or parsed. They are never overwritten. */
 export const corrupt = new Set();
 
 // --- Loading & validation ---
 
+/**
+ * The host returns "" for a missing file and for a failed read alike. A file that is listed with
+ * content was not read; inside App² an empty listing is a failed read too (the app itself is there).
+ */
+function unreadable(path) {
+  const files = bridge.listFiles();
+  if (!files.length) return Boolean(window.AndroidStorage);
+  return files.some((f) => f.name === path && f.size > 0);
+}
+
 function readJson(path) {
   const raw = bridge.readFile(path);
+  if (!raw && unreadable(path)) return { error: true };
   if (!raw || !raw.trim()) return { missing: true };
   try {
     return { value: JSON.parse(raw) };
@@ -160,7 +171,7 @@ export function load() {
 
 function write(path, value) {
   if (corrupt.has(path)) {
-    throw new Error(`${path} is damaged, so B-log will not overwrite it. Fix or delete it in the editor.`);
+    throw new Error(`${path} could not be read, so B-log will not overwrite it. Reopen B-log, or fix the file in the App² editor.`);
   }
   if (!bridge.writeFile(path, JSON.stringify(value, null, 2))) {
     throw new Error('Could not save. Your previous data is unchanged.');

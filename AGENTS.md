@@ -1,6 +1,6 @@
 # AGENTS.md — B-log Subapp Specification & Developer Guide
 
-**B-log** is an offline boulder logbook that runs inside App². The user draws their gym as a
+**B-log** is an offline boulder logbook that runs inside App². The user loads their gym's
 floor plan, defines the gym's own colour grades, and logs each boulder by tapping the wall where
 it was. It answers "how many reds and blues did I climb today, and where?" and shows progress
 over weeks and months.
@@ -51,7 +51,7 @@ over weeks and months.
     above the route sheet, which does not block the map. **✕**, Android Back, logging, **Gone** or a
     tap anywhere but that pin (another pin too: no switching in one tap) return to the view from
     before the first tap, a number's included. Panning and pinching keep the selection. **Drag the
-    pin** to move the route: saved on release, with **Undo** in the sheet.
+    pin** to move the route (a second finger cancels the drag): saved on release, with **Undo** in the sheet.
   - **New route**: the map zooms onto the spot above a sheet that does not block it. Drag the pin or
     tap a wall to place it, choose difficulty, optional hold colour (tap again to clear) and
     **Flash / Sent / Tried**, which saves and shows an Undo toast.
@@ -172,7 +172,7 @@ Rendering scales the SVG `viewBox` to the screen width, so data never depends on
 ## 3. Data schema (`data/`)
 
 All records and settings are plain JSON files. Missing files load defaults and are only written
-on the first change. A file that exists but does not parse or validate is listed in the damaged
+on the first change. A file that exists but cannot be read, parsed or validated is listed in the damaged
 banner and **never overwritten** (every write to it throws) until the user fixes or deletes it.
 Every mutation builds the next state, writes it, and publishes it only if the write returned
 `true`.
@@ -246,6 +246,9 @@ real climbing data.
   bridge: persistence round trip, failed writes, damaged files, delete guards).
 - Browser preview: copy the repo to a scratch folder and run `python3 dev_server.py` there, so
   test data never lands in the repository's `data/`.
+- **Chimera** (standalone Android / iOS app): `chimera.json` configures it; the builder is in the
+  App² repository (`./chimera/chimera validate ../b-log --platform android`). It ships
+  `app2Update.seedDefaults` in place of the `data/` files, so keep them equal to those seeds.
 - Keep `manifest.json` `files` and `app2Update.managedFiles` in sync with shipped files.
   `data/*.json` are `seedFiles` only (copied when absent, never replaced by an update).
 - Bump `manifest.json` `version` for each release pushed to `main`; App² offers the update from

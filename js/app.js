@@ -24,7 +24,7 @@ function showDamaged() {
   const files = [...store.corrupt];
   $('damaged').hidden = files.length === 0;
   $('damaged').textContent = files.length
-    ? `Could not read ${files.join(', ')}. B-log will not overwrite ${files.length === 1 ? 'it' : 'them'}; fix or delete the file in the App² editor.`
+    ? `Could not read ${files.join(', ')}. B-log will not overwrite ${files.length === 1 ? 'it' : 'them'}; reopen B-log, or fix or delete the file in the App² editor.`
     : '';
 }
 

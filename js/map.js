@@ -144,7 +144,11 @@ export function createMap(host, handlers = null) {
     svg.addEventListener('pointerdown', (e) => {
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
       pinch = null;
-      if (pointers.size > 1) return;
+      if (pointers.size > 1) {
+        // A second finger means a pinch, not a drag: a dragged pin goes back.
+        if (grabbed) { grabbed = false; handlers.drop(true); }
+        return;
+      }
       start = [e.clientX, e.clientY];
       moved = false;
       grabbed = Boolean(handlers.grab(toGrid(e.clientX, e.clientY)));

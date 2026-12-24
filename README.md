@@ -1,6 +1,6 @@
 # B-log
 
-A boulder logbook for [App²](https://github.com/javiercmh/appapp). Draw your gym, define its colour
+A boulder logbook for [App²](https://github.com/javiercmh/appapp). Load your gym's map, set its colour
 grades, and tap the wall where you just climbed to log it as a flash, a send or a try, with the
 colour of its holds so you know which route it was.
 
@@ -25,6 +25,9 @@ check.
 ## Development
 
 See [AGENTS.md](AGENTS.md). Run the tests with `node --test tests/`.
+
+A standalone app can be built from `chimera.json` with App²'s
+[Chimera builder](https://github.com/javiercmh/appapp/blob/dev/docs/CHIMERA_ANDROID.md).
 
 ## License
 

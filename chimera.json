@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "minimumHostLevel": 14,
+  "identity": {
+    "name": "B-log",
+    "android": {
+      "applicationId": "com.wynh.blog"
+    },
+    "ios": {
+      "bundleId": "com.wynh.blog"
+    },
+    "icon": "icon.png"
+  },
+  "ui": {
+    "orientation": "portrait",
+    "settingsEntry": "integrated"
+  },
+  "signing": {
+    "android": "APPAPP_RELEASE_*"
+  }
+}
