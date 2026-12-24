@@ -68,7 +68,8 @@ const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 const isColor = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 const isPoint = (p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]);
 const ZONE_KINDS = new Set(['mat', 'walkway', 'area', 'floor']);
-const colourOk = (c) => c && typeof c.id === 'string' && typeof c.name === 'string' && isColor(c.color);
+const colourOk = (c) => c && typeof c.id === 'string' && typeof c.name === 'string' && isColor(c.color)
+  && (c.color2 === undefined || isColor(c.color2));
 const colourListOk = (list) => Array.isArray(list) && list.every(colourOk);
 
 function validZone(z) {
@@ -613,6 +614,40 @@ export function addColour(kind, name, color) {
 
 export function updateColour(kind, id, patch) {
   commitColours(kind, colours(kind).map((c) => (c.id === id ? { ...c, ...patch } : c)));
+}
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** The name of the plain hold colour closest to `hex`, to name a two-colour hold after. */
+function nearestHoldName(hex) {
+  const to = rgb(hex);
+  const distance = (c) => rgb(c.color).reduce((sum, v, i) => sum + (v - to[i]) ** 2, 0);
+  const plain = settings.holds.filter((c) => !c.color2);
+  return plain.length ? plain.reduce((a, b) => (distance(b) < distance(a) ? b : a)).name.toLowerCase() : 'two';
+}
+
+/**
+ * Adds a two-colour copy of a hold colour right below it, with white (black for a light colour) as
+ * the second. A copy, so that boulders already logged with the plain colour keep it.
+ */
+export function addTwoTone(id) {
+  const i = settings.holds.findIndex((c) => c.id === id);
+  if (i === -1) return null;
+  const src = settings.holds[i];
+  const [r, g, b] = rgb(src.color);
+  const color2 = 0.299 * r + 0.587 * g + 0.114 * b > 170 ? '#111111' : '#f8fafc';
+  const c = { id: uid('h'), name: `${src.name}/${nearestHoldName(color2)}`, color: src.color, color2 };
+  commitColours('holds', settings.holds.toSpliced(i + 1, 0, c));
+  return c;
+}
+
+/** Changes a hold's second colour; its name follows unless the user has renamed it. */
+export function setSecondColour(id, color2) {
+  const c = hold(id);
+  if (!c?.color2) return;
+  const old = `/${nearestHoldName(c.color2)}`;
+  const name = c.name.endsWith(old) ? `${c.name.slice(0, -old.length)}/${nearestHoldName(color2)}` : c.name;
+  updateColour('holds', id, { color2, name });
 }
 
 export function moveColour(kind, id, delta) {

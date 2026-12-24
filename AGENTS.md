@@ -31,7 +31,7 @@ over weeks and months.
   - **Side by side**: two routes are never on top of each other. On screen, routes on one wall are
     spread along it at least 0.5 grid units apart (`spread()` in `geometry.js`), never away from
     the wall, so zooming in always splits a number. Saved `x`/`y` are not changed by this.
-  - Pins: centre = hold colour (empty if none recorded), ring = difficulty colour. Solid ring =
+  - Pins: centre = hold colour (split for two colours, empty if none recorded), ring = difficulty colour. Solid ring =
     sent, extra outer halo = flash, dashed ring = tried. A small dot marks a route logged on the
     shown day; routes topped earlier are drawn smaller.
   - **Tapping**: near a pin opens its route; near a number or several pins lists the routes there
@@ -86,7 +86,10 @@ over weeks and months.
       `share.available` is false; Save falls back to a browser download in previews.
   - **All gyms → Hold colours** (the row shows the colours): starts with 12 common hold colours;
     rename, recolour, drag to reorder, add or remove. The order is the order of the swatches in
-    the sheet. Hold colours are an input method, the same at every gym, so they are stored in
+    the sheet. A **+** beside a colour adds a **two-colour copy** below it (white or black as the
+    second colour, both changeable; the name follows the second colour until renamed). The plain
+    colour stays, so logged routes don't change. Its dot and pin centre are split diagonally.
+    Hold colours are an input method, the same at every gym, so they are stored in
     `settings.json`, **never in a gym file or layout**; loading a gym never changes them.
   - **App → App settings**: Appearance System / Light / Dark (`settings.theme`).
   - A difficulty or hold colour used by logged boulders cannot be deleted; it can be renamed or
@@ -214,7 +217,8 @@ points per wall inside the grid, an optional name (trimmed, up to 60 characters)
   "holds": [{ "id": "h_blue", "name": "Blue", "color": "#2563eb" }] }
 ```
 `theme` is `system`, `light` or `dark` (anything else loads as `system`). `holds` are the
-app-wide hold colours in swatch order (absent = the 12 defaults); a send's `holdId` refers to them.
+app-wide hold colours in swatch order (absent = the 12 defaults); a two-colour hold also has
+`color2`; a send's `holdId` refers to them.
 An invalid `holds` list marks the file as damaged.
 
 The repository copies of these files are the empty seeds shipped to new installs. Never commit

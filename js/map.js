@@ -313,8 +313,14 @@ function drawZoneLabel(parent, z, s) {
   el('text', attrs, parent).textContent = z.label;
 }
 
+/** The lower right half of a circle: a two-colour hold's second colour. */
+const half = (x, y, r) => {
+  const c = r * Math.SQRT1_2;
+  return `M${x + c} ${y - c}A${r} ${r} 0 0 1 ${x - c} ${y + c}Z`;
+};
+
 /**
- * Centre = hold colour (empty when none was recorded), ring = difficulty colour.
+ * Centre = hold colour (split for two-colour holds, empty when none was recorded), ring = difficulty colour.
  * Shape carries the result so colour is never the only cue: solid ring = sent,
  * extra outer halo = flash, dashed ring = tried. A light rim keeps pins readable on any floor.
  */
@@ -329,18 +335,20 @@ function drawPin(parent, pin, s = 1) {
     class: 'pin-dot', cx: pin.x, cy: pin.y, r: PIN_R * s,
     fill: pin.fill || 'var(--surface-solid)', stroke: pin.ring
   }, g);
+  if (pin.fill2) el('path', { d: half(pin.x, pin.y, (PIN_R - 0.1) * s), fill: pin.fill2 }, g);   // inside the ring
 }
 
 /**
  * A pin as a small standalone SVG (the sheet's outcome buttons preview the pin they will drop).
  */
-export function pinIcon({ ring, fill, result }) {
+export function pinIcon({ ring, fill, fill2, result }) {
   const svg = el('svg', { viewBox: '-1 -1 2 2', 'aria-hidden': 'true' });
   if (result === 'flash') el('circle', { r: 0.86, fill: 'none', stroke: ring, 'stroke-width': 0.13 }, svg);
   el('circle', {
     r: 0.56, fill: fill || 'var(--surface-solid)', stroke: ring, 'stroke-width': 0.22,
     ...(result === 'tried' ? { 'stroke-dasharray': '0.3 0.18' } : {})
   }, svg);
+  if (fill2) el('path', { d: half(0, 0, 0.45), fill: fill2 }, svg);
   return svg;
 }
 

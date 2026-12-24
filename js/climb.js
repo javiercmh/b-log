@@ -5,7 +5,7 @@ import * as store from './store.js';
 import { createMap, pinIcon } from './map.js';
 import { snapToWall, wallExtent, wallLength, distanceAlong, pointAlong, spread } from './geometry.js';
 import { gradeCounts, localIso, addDays, parseIso, isTop, routesOn, routeKey, RESULTS } from './stats.js';
-import { $, h, toast, attempt, namedSwatch } from './dom.js';
+import { $, h, toast, attempt, namedSwatch, paint } from './dom.js';
 
 const TOUCH = 22;        // screen pixels: how far from a pin or wall a tap still counts
 const GAP = 0.5;         // grid units: routes are shown at least this far apart along their wall
@@ -75,9 +75,10 @@ function since(date) {
 
 const gradeColor = (id) => store.grade(id)?.color || '#888888';
 const holdColor = (id) => store.hold(id)?.color || null;
+const holdColor2 = (id) => store.hold(id)?.color2 || null;
 const holdName = (id) => store.hold(id)?.name.toLowerCase() || null;
 const routeName = (s) => [store.grade(s.gradeId)?.name || 'Boulder', holdName(s.holdId)].filter(Boolean).join(' · ');
-const icon = (s, result) => pinIcon({ ring: gradeColor(s.gradeId), fill: holdColor(s.holdId), result });
+const icon = (s, result) => pinIcon({ ring: gradeColor(s.gradeId), fill: holdColor(s.holdId), fill2: holdColor2(s.holdId), result });
 
 // --- Rendering ---
 
@@ -154,11 +155,11 @@ function renderMap(walls = store.wallsOn(day)) {
       const [x, y] = at.get(r.key);
       return {
         x, y, item: r.key, result: r.best, today: r.onDay, small: r.best !== 'tried' && !r.onDay,
-        ring: gradeColor(r.last.gradeId), fill: holdColor(r.last.holdId)
+        ring: gradeColor(r.last.gradeId), fill: holdColor(r.last.holdId), fill2: holdColor2(r.last.holdId)
       };
     }),
     aim: placing && at.has('aim')
-      ? { x: at.get('aim')[0], y: at.get('aim')[1], ring: gradeColor(placing.gradeId), fill: holdColor(placing.holdId) }
+      ? { x: at.get('aim')[0], y: at.get('aim')[1], ring: gradeColor(placing.gradeId), fill: holdColor(placing.holdId), fill2: holdColor2(placing.holdId) }
       : null,
     label: `Gym map with ${visible.length} routes`
   });
@@ -366,7 +367,7 @@ function placeSheet() {
   const dots = (label, list, current, pick) => h('div', { class: 'dots', role: 'radiogroup', 'aria-label': label },
     ...list.map((c) => h('button', {
       type: 'button', class: 'dot-btn', role: 'radio', 'aria-label': c.name, 'aria-checked': String(c.id === current),
-      style: `background:${c.color}`, onclick: () => { pick(c.id); placeSheet(); renderMap(); }
+      style: `background:${paint(c)}`, onclick: () => { pick(c.id); placeSheet(); renderMap(); }
     })));
   const tip = h('p', { class: 'muted', text: 'Drag the pin, or tap the wall, to place it exactly.' });
   const kicker = `${placing.key ? 'Move route' : 'New route'}${wall?.code ? ` · ${wall.code}` : ''}`;

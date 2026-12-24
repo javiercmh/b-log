@@ -4,7 +4,7 @@
 
 import * as store from './store.js';
 import { createMap, renderMapLegend, mapThumb } from './map.js';
-import { $, h, toast, attempt, applyTheme, resolvedTheme } from './dom.js';
+import { $, h, toast, attempt, applyTheme, resolvedTheme, paint } from './dom.js';
 import { save, share, hostSettings, updates } from './bridge.js';
 import { BUILT_IN_GYMS } from './gyms.js';
 import { createBackupDialog } from './backup.js';
@@ -281,7 +281,7 @@ function loadLayout(text) {
 // --- Rendering ---
 
 const strip = (list) => h('span', { class: 'strip', 'aria-hidden': 'true' },
-  ...list.map((c) => h('i', { style: `background:${c.color}` })));
+  ...list.map((c) => h('i', { style: `background:${paint(c)}` })));
 
 export function render() {
   const walls = store.activeWalls();
@@ -384,6 +384,7 @@ function renderColours(kind) {
         'aria-label': `${c.name} colour`,
         onchange: (e) => { if (attempt(() => store.updateColour(kind, c.id, { color: e.target.value }))) render(); }
       }),
+      secondColour(kind, c),
       h('input', {
         class: 'field',
         value: c.name,
@@ -407,6 +408,34 @@ function renderColours(kind) {
     handle.addEventListener('pointerdown', (e) => startDrag(e, kind, li, c.id));
     return li;
   }));
+}
+
+/** A hold row's second colour: its picker, or "+" to add a two-colour copy of this one. */
+function secondColour(kind, c) {
+  if (kind !== 'holds') return null;
+  if (c.color2) {
+    return h('input', {
+      type: 'color',
+      value: c.color2,
+      'data-second-of': c.id,
+      'aria-label': `${c.name} second colour`,
+      onchange: (e) => { if (attempt(() => store.setSecondColour(c.id, e.target.value))) render(); }
+    });
+  }
+  return h('button', {
+    type: 'button',
+    class: 'add2',
+    'aria-label': `Add a two-colour hold based on ${c.name}`,
+    text: '+',
+    onclick: () => {
+      let added = null;
+      if (!attempt(() => { added = store.addTwoTone(c.id); })) return;
+      render();
+      const input = $('hold-list').querySelector(`[data-second-of="${added.id}"]`);
+      input.scrollIntoView({ block: 'nearest' });
+      input.focus();
+    }
+  });
 }
 
 /** Drags a row by its handle; the other rows slide out of the way and the order is saved on release. */

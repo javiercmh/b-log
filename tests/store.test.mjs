@@ -436,3 +436,18 @@ test('moving, recolouring and deleting act on the whole route', () => {
   undo();
   assert.equal(store.sends.length, 2);
 });
+
+test('a two-colour hold is a copy, named after its second colour until renamed', () => {
+  const added = store.addTwoTone('h_black');
+  assert.equal(added.name, 'Black/white');
+  assert.equal(store.hold('h_black').color2, undefined);
+  assert.equal(store.colours('holds')[store.colours('holds').findIndex((c) => c.id === 'h_black') + 1].id, added.id);
+  assert.equal(store.addTwoTone('h_white').color2, '#111111');
+  store.setSecondColour(added.id, '#e11d28');
+  assert.equal(store.hold(added.id).name, 'Black/red');
+  store.updateColour('holds', added.id, { name: 'Zebra' });
+  store.setSecondColour(added.id, '#facc15');
+  assert.equal(store.hold(added.id).name, 'Zebra');
+  store.load();
+  assert.equal(store.hold(added.id).color2, '#facc15');
+});

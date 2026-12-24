@@ -11,7 +11,7 @@ colour of its holds so you know which route it was.
   hardest colour.
 - **Setup**: add your gym from the built-in list (RockTown Kaiserslautern so far) or upload, save and share gym layout files. A fresh install opens here.
   When a built-in gym's map changes, B-log offers the update and keeps your walls and history.
-  Drag to order your gym's difficulty colours and the hold colours, and pick light, dark or system
+  Drag to order your gym's difficulty colours and the hold colours (including two-colour holds), and pick light, dark or system
   appearance.
 
 Everything stays on the phone in plain JSON files (`data/`), included in App² exports and backups.

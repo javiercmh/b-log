@@ -50,6 +50,9 @@ export function attempt(fn) {
   }
 }
 
+/** CSS background of a colour: split diagonally for a two-colour hold. */
+export const paint = (c) => (c.color2 ? `linear-gradient(135deg, ${c.color} 50%, ${c.color2} 50%)` : c.color);
+
 /** A colour as a dot with its name below; `badge` (a number) shows a count on the dot. */
 export function namedSwatch(colour, checked, onClick, badge = 0) {
   return h('button', {
@@ -60,7 +63,7 @@ export function namedSwatch(colour, checked, onClick, badge = 0) {
     'aria-label': badge ? `${colour.name}, ${badge} topped` : colour.name,
     onclick: onClick
   },
-  h('span', { class: 'nsw-dot', style: `background:${colour.color}` },
+  h('span', { class: 'nsw-dot', style: `background:${paint(colour)}` },
     badge ? h('span', { class: 'count-badge', 'aria-hidden': 'true', text: String(badge) }) : null),
   h('span', { class: 'nsw-name', 'aria-hidden': 'true', text: colour.name }));
 }
