@@ -158,7 +158,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: relative; min-height: 44px; padding: 0 10px; display: inline-flex; align-items: center;
   font-weight: 650; font-size: 0.95rem; border-radius: 12px; background: var(--surface-2);
 }
-.day-label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
+.day-label { border: none; min-width: 44px; justify-content: center; }
+.day-label svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.day-label svg[hidden] { display: none; }
+.day-switch .icon-btn[hidden] { display: none; }
+.day-pick { display: flex; align-items: center; gap: 6px; }
+.day-pick .field { flex: 1; min-width: 0; text-align: center; }
 
 /* --- Swatches --- */
 .swatch {
@@ -203,11 +208,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .climb-map-card .map-svg { width: 100%; height: 100%; touch-action: none; }
 .map-fit { position: absolute; left: 10px; top: 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 11px; font-size: 0.78rem; font-weight: 650; }
 
-/* What the map shows, with its counts. */
-.filters { display: flex; gap: 6px; align-items: center; justify-content: center; }
-.filter { border: 1.5px solid transparent; background: none; color: var(--muted); border-radius: 999px; min-height: 36px; padding: 0 10px; font-size: 0.85rem; }
-.filter b { color: var(--text); font-variant-numeric: tabular-nums; }
-.filter[aria-pressed="true"] { border-color: var(--border); background: var(--surface); }
+/* Routes of other days, once something is logged on the shown one. */
+.faded { opacity: 0.3; }
 
 /* Route rows: the open wall's list and the sheets. */
 .wall-panel { padding: 10px 12px; gap: 4px; }
@@ -484,7 +486,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Zoomable Climb map: a number stands for routes too close to show apart. */
 .pin-count-bg { fill: var(--text); stroke: var(--surface-solid); }
 .pin-count { fill: var(--surface-solid); font-weight: 800; }
-.pin-today { fill: var(--text); stroke: var(--surface-solid); }
 .pin-aim { fill: none; stroke: var(--accent); }
 .map-walls .wall.open { stroke: var(--accent); }
 .wall-badge-bg.strong { fill: var(--text); }

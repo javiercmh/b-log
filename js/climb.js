@@ -1,4 +1,4 @@
-// climb.js — the Climb screen: the routes on the walls, day switcher, colour palette, logging,
+// climb.js — the Climb screen: the routes on the walls, day sheet, colour palette, logging,
 // placing and moving pins, wall resets and the day summary.
 
 import * as store from './store.js';
@@ -14,7 +14,6 @@ const RESULT_LABEL = { flash: 'Flash', sent: 'Sent', tried: 'Tried' };
 
 let day = localIso();
 let followToday = true;  // keeps showing "today" when the app is reopened on a later day
-let filter = 'all';      // which routes the map shows: 'all' | 'day' | 'open'
 let openWall = null;     // id of the wall zoomed into, with its route list
 let placing = null;      // { key | null, wallId, x, y, gradeId, holdId, back } while a pin is placed
 let map = null;
@@ -26,7 +25,7 @@ export function init() {
 
   $('day-prev').onclick = () => setDay(addDays(day, -1));
   $('day-next').onclick = () => setDay(addDays(day, 1));
-  $('day-input').onchange = (e) => { if (e.target.value) setDay(e.target.value); };
+  $('day-btn').onclick = openDay;
   $('map-fit').onclick = () => { openWall = null; render(); map.fit(); };
 
   const dialog = $('sheet');
@@ -104,11 +103,13 @@ function spots(routes, walls, aimed) {
 
 export function render() {
   const today = localIso();
-  $('day-text').textContent = dayLabel(day);
-  $('day-input').value = day;
-  $('day-input').max = today;
-  $('day-input').disabled = $('day-prev').disabled = Boolean(placing);
-  $('day-next').disabled = Boolean(placing) || day >= today;
+  // Today needs no label: just the calendar. A past day shows its date and the arrows.
+  const past = day < today;
+  $('day-text').textContent = past ? dayLabel(day) : '';
+  $('day-icon').toggleAttribute('hidden', past);
+  $('day-btn').setAttribute('aria-label', `${dayLabel(day)}: day summary, choose day`);
+  $('day-prev').hidden = $('day-next').hidden = !past;
+  $('day-btn').disabled = $('day-prev').disabled = $('day-next').disabled = Boolean(placing);
 
   const walls = store.wallsOn(day);
   const hasWalls = walls.length > 0 || store.activeWalls().length > 0;
@@ -121,18 +122,17 @@ export function render() {
   if (openWall && !wallIds.has(openWall)) openWall = null;
 
   renderPalette();
-  renderFilters();
   renderWallPanel();
-  // An open wall or a pin being placed gets the room of the palette and filters.
-  $('palette').hidden = $('filters').hidden = Boolean(openWall || placing);
+  // An open wall or a pin being placed gets the room of the palette.
+  $('palette').hidden = Boolean(openWall || placing);
   renderMap(walls);
 }
 
 function renderMap(walls = store.wallsOn(day)) {
-  const active = openWall || placing ? 'all' : filter;   // the filter buttons are hidden then
-  const visible = shown.filter((r) => active === 'all' || (active === 'open' ? r.best === 'tried' : r.onDay));
+  // Once something is logged on the shown day, the routes of other days step back.
+  const started = shown.some((r) => r.onDay);
   const aimed = placing && { key: placing.key, wallId: placing.wallId, x: placing.x, y: placing.y };
-  const at = spots(visible, walls, aimed);
+  const at = spots(shown, walls, aimed);
   drawnAim = at.get('aim') || null;
 
   // Walls of an older layout can reach past the current grid.
@@ -151,17 +151,17 @@ function renderMap(walls = store.wallsOn(day)) {
     openWall,
     newWalls: new Set(walls.filter((w) => used.has(w.id) && !occupied.has(w.id)).map((w) => w.id)),
     home: latest ? [latest.last.x, latest.last.y] : null,
-    pins: visible.filter((r) => at.has(r.key) && r.key !== placing?.key).map((r) => {
+    pins: shown.filter((r) => at.has(r.key) && r.key !== placing?.key).map((r) => {
       const [x, y] = at.get(r.key);
       return {
-        x, y, item: r.key, result: r.best, today: r.onDay, small: r.best !== 'tried' && !r.onDay,
+        x, y, item: r.key, result: r.best, faded: started && !r.onDay, small: r.best !== 'tried' && !r.onDay,
         ring: gradeColor(r.last.gradeId), fill: holdColor(r.last.holdId), fill2: holdColor2(r.last.holdId)
       };
     }),
     aim: placing && at.has('aim')
       ? { x: at.get('aim')[0], y: at.get('aim')[1], ring: gradeColor(placing.gradeId), fill: holdColor(placing.holdId), fill2: holdColor2(placing.holdId) }
       : null,
-    label: `Gym map with ${visible.length} routes`
+    label: `Gym map with ${shown.length} routes`
   });
 }
 
@@ -175,15 +175,6 @@ function renderPalette() {
       if (attempt(() => store.selectGrade(g.id))) render();
     }, r ? r.flash + r.sent : 0);
   }));
-}
-
-function renderFilters() {
-  const n = { day: shown.filter((r) => r.onDay).length, all: shown.length, open: shown.filter((r) => r.best === 'tried').length };
-  const labels = { day: day === localIso() ? 'today' : 'that day', all: 'logged', open: 'open' };
-  $('filters').replaceChildren(...Object.entries(labels).map(([key, label]) =>
-    h('button', { type: 'button', class: 'filter', 'data-filter': key, 'aria-pressed': String(filter === key), onclick: () => { filter = key; render(); } },
-      h('b', { text: String(n[key]) }), ` ${label}`)),
-  h('button', { type: 'button', class: 'link-btn', id: 'summary-open', text: 'Details', onclick: openSummary }));
 }
 
 /** A route with its pin, and Sent / Tried for the shown day. A topped route can be sent again. */
@@ -445,7 +436,6 @@ function saveNew(result) {
   const { wallId, x, y, gradeId, holdId } = placing;
   let send = null;
   if (!attempt(() => { send = store.addSend({ date: day, gradeId, holdId, wallId, x, y, result }); })) return;
-  if (filter === 'open' && result !== 'tried') filter = 'all';
   finishPlacing();
   const holds = holdName(holdId);
   undoToast(`${store.grade(gradeId)?.name || 'Boulder'} ${RESULT_WORD[result]}${holds ? ` · ${holds} holds` : ''}`,
@@ -493,7 +483,10 @@ function openReset(wall) {
 
 // --- Day summary ---
 
-function openSummary() {
+/** The shown day: move to another one, and what was logged on it. */
+function openDay() {
+  const today = localIso();
+  const go = (iso) => { setDay(iso); openDay(); };
   const rows = gradeCounts(store.sendsOn(day), store.gym.grades);
   const num = (n) => h('span', { class: n ? 'n' : 'n zero', text: String(n) });
   const sum = (key) => rows.reduce((a, r) => a + r[key], 0);
@@ -503,6 +496,10 @@ function openSummary() {
     h('span', { class: 'n', title: 'Tried' }, h('i', { class: 'sym sym-tried' })));
   const tops = sum('flash') + sum('sent');
   sheet('Day summary', dayLabel(day),
+    h('div', { class: 'day-pick' },
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Previous day', text: '‹', onclick: () => go(addDays(day, -1)) }),
+      h('input', { type: 'date', class: 'field', id: 'day-input', 'aria-label': 'Choose day', value: day, max: today, onchange: (e) => { if (e.target.value) go(e.target.value); } }),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Next day', text: '›', disabled: day >= today, onclick: () => go(addDays(day, 1)) })),
     rows.length
       ? h('div', { class: 'summary' }, head, ...rows.map((r) => h('div', { class: 'sum-row' },
         h('span', { class: 'dot', style: `background:${r.grade.color}` }), h('span', { class: 'name', text: r.grade.name }),

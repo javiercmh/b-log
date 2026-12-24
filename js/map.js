@@ -283,19 +283,18 @@ function drawPins(svg, view, unit) {
   const far = unit < DOTS_PX;
   const groups = cluster(view.pins, (far ? 1 : CLUSTER_PX) / unit);
   for (const group of groups) {
+    // A number or a pin steps back only when everything in it does.
+    const layer = !far && group.items.every((p) => p.faded) ? el('g', { class: 'faded' }, g) : g;
     if (far) {
-      for (const pin of group.items) el('circle', { cx: pin.x, cy: pin.y, r: 3.5 / unit, fill: pin.ring }, g);
+      for (const pin of group.items) el('circle', { cx: pin.x, cy: pin.y, r: 3.5 / unit, fill: pin.ring, ...(pin.faded ? { class: 'faded' } : {}) }, g);
     } else if (group.items.length > 1) {
-      el('circle', { class: 'pin-count-bg', cx: group.x, cy: group.y, r: 11 / unit, 'stroke-width': 1.5 / unit }, g);
-      el('text', { class: 'pin-count', x: group.x, y: group.y + 4.3 / unit, 'text-anchor': 'middle', 'font-size': 12 / unit }, g)
+      el('circle', { class: 'pin-count-bg', cx: group.x, cy: group.y, r: 11 / unit, 'stroke-width': 1.5 / unit }, layer);
+      el('text', { class: 'pin-count', x: group.x, y: group.y + 4.3 / unit, 'text-anchor': 'middle', 'font-size': 12 / unit }, layer)
         .textContent = String(group.items.length);
     } else {
       const pin = group.items[0];
       const r = (pin.small ? 6.5 : 8.5) / unit;
-      drawPin(g, pin, r / PIN_R);
-      if (pin.today) {
-        el('circle', { class: 'pin-today', cx: pin.x + r * 1.05, cy: pin.y - r * 1.05, r: r * 0.48, 'stroke-width': r * 0.2 }, g);
-      }
+      drawPin(layer, pin, r / PIN_R);
     }
   }
   if (view.aim) {

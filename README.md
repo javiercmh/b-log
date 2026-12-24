@@ -5,8 +5,8 @@ grades, and tap the wall where you just climbed to log it as a flash, a send or 
 colour of its holds so you know which route it was.
 
 - **Climb**: the routes you logged stay on the map until their wall is reset. Tap a wall to add one,
-  tap a route to log it again. Pinch to zoom, or tap a wall's label to open it. Switch days to see
-  what was up then; **Details** counts flashes, sends and tries per colour.
+  tap a route to log it again. Pinch to zoom, or tap a wall's label to open it. The calendar button
+  switches days and counts flashes, sends and tries per colour.
 - **Progress**: tops per week or month as a stacked chart by colour, sessions, flashes and your
   hardest colour.
 - **Setup**: add your gym from the built-in list (RockTown Kaiserslautern so far) or upload, save and share gym layout files. A fresh install opens here.

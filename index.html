@@ -16,10 +16,10 @@
       <h1>B-log</h1>
       <div class="day-switch">
         <button id="day-prev" class="icon-btn" aria-label="Previous day">‹</button>
-        <label class="day-label">
+        <button type="button" id="day-btn" class="day-label">
+          <svg id="day-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
           <span id="day-text"></span>
-          <input id="day-input" type="date" aria-label="Choose day">
-        </label>
+        </button>
         <button id="day-next" class="icon-btn" aria-label="Next day">›</button>
       </div>
     </header>
@@ -33,7 +33,6 @@
     <div id="climb-main">
       <!-- Each colour shows how many tops of it were logged on the shown day. -->
       <div class="palette" id="palette" role="radiogroup" aria-label="Colour to log"></div>
-      <div id="filters" class="filters"></div>
       <div class="card map-card climb-map-card">
         <div id="climb-map" class="map-host"></div>
         <button type="button" id="map-fit" class="map-fit">Whole gym</button>

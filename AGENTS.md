@@ -14,8 +14,8 @@ over weeks and months.
 
 - **Start tab**: Climb once a gym is loaded; a fresh install (no walls and no outline,
   `store.hasGym()` false) opens on **Setup**, where the gym is added.
-- **Climb** (default tab once a gym is loaded) fills the screen: day switcher, colour palette,
-  filters and the map, which takes the remaining height.
+- **Climb** (default tab once a gym is loaded) fills the screen: day button, colour palette
+  and the map, which takes the remaining height.
   - A **route** is one boulder on a wall. It **stays on the map** from the day it was first logged
     until it is marked gone, and collects an entry (flash, sent or tried) each time it is logged.
     **Flash is only the first time.** Every send is a top, also on the same day (*✓ Again* /
@@ -23,21 +23,23 @@ over weeks and months.
   - The palette shows each colour with the number of tops of it logged on the
     shown day. The selected colour is remembered (`data/settings.json`) and preselects the
     difficulty of a new route.
-  - **Filters** with counts: *today* (or *that day*), *logged* (default) and *open* (tried, never
-    topped), plus **Details** for the day summary sheet (flash / sent / tried per colour and total
-    tops).
+  - **No filters.** Once something is logged on the shown day, routes not logged that day are
+    **faded** (a number only when all of its routes are). Before the first log nothing is faded.
+  - **Day button**: a calendar icon on today (no "Today" label); a past day shows its date and
+    ‹ ›. It opens the day sheet: choose the day, and the summary (flash / sent / tried per colour
+    and total tops).
   - **Map**: pan, pinch or wheel to zoom; **Whole gym** fits everything. Pins keep their size on
     screen. Pins closer than 24 px merge into a **number**; very far out they are plain dots.
   - **Side by side**: two routes are never on top of each other. On screen, routes on one wall are
     spread along it at least 0.5 grid units apart (`spread()` in `geometry.js`), never away from
     the wall, so zooming in always splits a number. Saved `x`/`y` are not changed by this.
   - Pins: centre = hold colour (split for two colours, empty if none recorded), ring = difficulty colour. Solid ring =
-    sent, extra outer halo = flash, dashed ring = tried. A small dot marks a route logged on the
-    shown day; routes topped earlier are drawn smaller.
+    sent, extra outer halo = flash, dashed ring = tried. Routes topped before the shown day are drawn
+    smaller.
   - **Tapping**: near a pin opens its route; near a number or several pins lists the routes there
     with **Sent / Tried** and **+ New route here**; on empty wall starts a new route; far from any
     wall only shows a hint. A **wall label** zooms onto that wall and lists its routes; the palette
-    and filters make room while it is open.
+    makes room while it is open.
   - **New route**: the map zooms onto the spot above a sheet that does not block it. Drag the pin or
     tap a wall to place it, choose difficulty, optional hold colour (tap again to clear) and
     **Flash / Sent / Tried**, which saves and shows an Undo toast.
@@ -135,7 +137,7 @@ Pure logic lives in `geometry.js` and `stats.js` so it can be unit tested in Nod
 | `index.html` | Shell: three panes (`#pane-climb`, `#pane-progress`, `#pane-setup` with `#setup-home` list and `#setup-page` sub-pages), the log/edit `<dialog id="sheet">`, the add-a-gym `<dialog id="gym-sheet">`, toast, tab bar (inline SVG icons). |
 | `css/style.css` | Light/dark tokens (`prefers-color-scheme`, overridden by `:root[data-theme]`), `--sa-*` safe-area tokens, map, sheet, setup, chart styles. |
 | `js/app.js` | Entry point: loads the store, applies the theme, shows the damaged-file banner, tab switching, day rollover on `visibilitychange`. |
-| `js/climb.js` | Climb screen: day switcher, palette, filters, open wall, tap handling, route and crowd sheets, placing and moving pins, wall reset, day summary. |
+| `js/climb.js` | Climb screen: day button and sheet, palette, open wall, tap handling, route and crowd sheets, placing and moving pins, wall reset. |
 | `js/setup.js` | Setup screen: "Add your gym" card and picker sheet when no gym is loaded, row list and sub-pages, layout load/upload/save/share and updates, drag-to-reorder colour lists, app settings. |
 | `js/backup.js` | The app's own Backup & restore dialog over the host's file pickers, copied from the starter template. |
 | `js/progress.js` | Progress screen: comparison tiles, SVG stacked bar chart, legend, details, table, tops by colour. |
