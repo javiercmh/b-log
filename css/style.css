@@ -211,11 +211,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; white-space: nowrap;
   border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
   font-size: 0.9rem; font-weight: 650; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .map-fit[hidden] { display: none; }
 .map-fit svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-/* The pill stays put; the Undo toast makes room by appearing above it. */
-body:has(#pane-climb.active #map-fit:not([hidden])):has(#wall-panel[hidden]) .toast { bottom: calc(var(--tabbar-h) + 66px + var(--sa-bottom)); }
+/* While a message shows, the pill steps up just above it (not needed over an open wall's list). */
+body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(var(--toast-h, 60px) + 6px); }
 
 /* Routes of other days, once something is logged on the shown one. */
 .faded { opacity: 0.3; }
@@ -469,11 +470,20 @@ body:has(#pane-climb.active #map-fit:not([hidden])):has(#wall-panel[hidden]) .to
 /* --- Toast & tab bar --- */
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(var(--tabbar-h) + 14px + var(--sa-bottom));
+  bottom: calc(var(--tabbar-h) + 8px + var(--sa-bottom));
   width: min(92vw, 520px); display: flex; align-items: center; justify-content: space-between; gap: 12px;
   background: var(--text); color: var(--bg); padding: 10px 12px 10px 16px; border-radius: 14px;
   font-size: 0.9rem; z-index: 20; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
+/* The message slides in and out, in step with the pill above it. It stays rendered while hidden
+   (beating the global [hidden] rule) so that leaving can be animated too. */
+.toast { transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s, visibility 0s; }
+.toast[hidden] {
+  display: flex !important; visibility: hidden; opacity: 0; pointer-events: none;
+  transform: translate(-50%, 24px);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s, visibility 0s 0.28s;
+}
+@media (prefers-reduced-motion: reduce) { .toast, .toast[hidden], .map-fit { transition: none; } }
 .toast-action { border: none; background: none; color: var(--accent); font-weight: 800; min-height: 40px; padding: 0 8px; }
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex;

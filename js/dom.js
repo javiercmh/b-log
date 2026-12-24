@@ -34,6 +34,8 @@ export function toast(message, actionLabel = null, onAction = null) {
     if (onAction) onAction();
   };
   $('toast').hidden = false;
+  // Whatever sits above the toast (the map's Whole gym button) needs its height.
+  document.body.style.setProperty('--toast-h', `${$('toast').offsetHeight}px`);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, actionLabel ? 5000 : 2600);
 }
