@@ -71,7 +71,10 @@ export function init() {
 
   const backup = createBackupDialog({
     hostSettings, toast,
-    classes: { dialog: 'sheet', body: 'sheet-body', actions: 'row', primary: 'btn primary', secondary: 'btn ghost', danger: 'btn danger' }
+    classes: {
+      sheet: 'sheet backup-sheet', sheetBody: 'sheet-body',
+      dialog: 'sheet', body: 'sheet-body', actions: 'row', secondary: 'btn ghost', danger: 'btn danger'
+    }
   });
   if (hostSettings.available) backup.report();
   $('btn-host-backup')?.addEventListener('click', () => {
