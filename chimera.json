@@ -16,6 +16,6 @@
     "settingsEntry": "integrated"
   },
   "signing": {
-    "android": "APPAPP_RELEASE_*"
+    "android": "BLOG_RELEASE_*"
   }
 }

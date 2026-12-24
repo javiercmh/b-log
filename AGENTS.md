@@ -256,6 +256,7 @@ real climbing data.
 - **Chimera** (standalone Android / iOS app): `chimera.json` configures it; the builder is in the
   App² repository (`./chimera/chimera validate ../b-log --platform android`). It ships
   `app2Update.seedDefaults` in place of the `data/` files, so keep them equal to those seeds.
+  The APK is signed with this app’s own key (`BLOG_RELEASE_*`; on GitHub, the `CHIMERA_GITHUB_*` secrets), and installed copies accept updates only from that key. Tagging `v<version>` on a commit of `main` builds and attaches it, with App² at the repository variable `APP2_STABLE_SHA`.
 - Keep `manifest.json` `files` and `app2Update.managedFiles` in sync with shipped files.
   `data/*.json` are `seedFiles` only (copied when absent, never replaced by an update).
 - Bump `manifest.json` `version` for each release pushed to `main`; App² offers the update from
