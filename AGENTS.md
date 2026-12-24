@@ -28,7 +28,8 @@ over weeks and months.
   - **Day button**: a calendar icon on today (no "Today" label); a past day shows its date and
     ‹ ›. It opens the day sheet: choose the day, and the summary (flash / sent / tried per colour
     and total tops).
-  - **Map**: pan, pinch or wheel to zoom. A **Whole gym** button at the bottom of the map fits
+  - **Map**: pan, pinch or wheel to zoom. Zooms the app makes itself (selecting, a number, a wall,
+    going back, Whole gym) are animated, unless the system asks for reduced motion. A **Whole gym** button at the bottom of the map fits
     everything; it shows only when part of the gym is off screen, and not while placing a pin.
     Pins and wall labels keep their size on screen at **every zoom**. Only pins that would
     overlap (closer than 20 px) merge into a **number**, so zooming in only ever splits them. A wall

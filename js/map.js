@@ -13,6 +13,7 @@ const CLUSTER_PX = 20;   // a pin's width on screen: pins that would overlap sho
 const SPLIT_PX = 36;     // how far apart a tapped number's closest pins are put
 const LABEL_PX = 20;     // wall labels, at every zoom
 const MIN_VIEW = 4;      // grid units across at full zoom: enough to split routes standing side by side
+const ZOOM_MS = 300;     // a zoom the app makes itself; pan and pinch follow the fingers
 export const PIN_R = 0.5;
 export const mapScale = (cols) => Math.max(1, cols / 13);
 
@@ -42,6 +43,8 @@ export function createMap(host, handlers = null) {
   let view = null;          // the visible part { x, y, w } in grid units (zoomable maps only)
   let gymKey = '';
   let groups = [];          // drawn pins and numbers, for the hit test
+  let zoom = null;          // the running animation { to, frame }
+  let corner = null;        // where on the page the map was last drawn
 
   const px = () => svg.clientWidth / view.w;
   const height = () => svg.clientHeight / px();
@@ -51,8 +54,41 @@ export function createMap(host, handlers = null) {
   };
   const fitWidth = () => Math.max(data.cols + 2 * PAD, (data.rows + 2 * PAD) * svg.clientWidth / svg.clientHeight);
   const clampZoom = (w) => Math.max(MIN_VIEW, Math.min(fitWidth() * 1.2, w));
-  const wholeInView = () => view.x <= 0.01 && view.y <= 0.01
-    && view.x + view.w >= data.cols - 0.01 && view.y + height() >= data.rows - 0.01;
+  const heightAt = (w) => w * svg.clientHeight / svg.clientWidth;
+  const wholeInView = (v) => v.x <= 0.01 && v.y <= 0.01
+    && v.x + v.w >= data.cols - 0.01 && v.y + heightAt(v.w) >= data.rows - 0.01;
+  /** The view the map shows, or is on its way to. */
+  const heading = () => zoom?.to || view;
+
+  function halt() {
+    if (zoom) cancelAnimationFrame(zoom.frame);
+    zoom = null;
+  }
+
+  /** Zooms smoothly to the view `to`: the point both views share on screen stays put. */
+  function go(to) {
+    halt();
+    const from = { ...view };
+    if (!svg.clientWidth || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      view = to;
+      draw();
+      return;
+    }
+    let began = null;
+    const step = (now) => {
+      began ??= now;
+      const t = Math.min(1, (now - began) / ZOOM_MS);
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2;
+      // Width changes by an even factor; the corner moves in step with it.
+      const w = from.w * (to.w / from.w) ** ease;
+      const k = Math.abs(to.w - from.w) > 0.01 ? (w - from.w) / (to.w - from.w) : ease;
+      view = t === 1 ? to : { w, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+      if (t === 1) zoom = null;
+      else zoom.frame = requestAnimationFrame(step);
+      draw();
+    };
+    zoom = { to, frame: requestAnimationFrame(step) };
+  }
   // After a pan or pinch the centre stays over the gym, so the map can never be lost.
   const clampPan = () => {
     const h_ = height();
@@ -75,8 +111,16 @@ export function createMap(host, handlers = null) {
         if (height() > data.rows + 2 * PAD) view.y = data.rows / 2 - height() / 2;
       }
       unit = px();
-      scale = Math.max(0.45, 13 / unit);
+      // A panel showing or hiding moves the map's corner: keep the gym where it was on screen.
+      const box = svg.getBoundingClientRect();
+      const at = [box.left + window.scrollX, box.top + window.scrollY];
+      if (corner) {
+        view.x += (at[0] - corner[0]) / unit;
+        view.y += (at[1] - corner[1]) / unit;
+      }
+      corner = at;
       svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${height()}`);
+      scale = Math.max(0.45, 13 / unit);
     } else {
       const pad = PAD * scale;
       svg.setAttribute('viewBox', `${-pad} ${-pad} ${data.cols + 2 * pad} ${data.rows + 2 * pad}`);
@@ -87,7 +131,7 @@ export function createMap(host, handlers = null) {
     if (unit && data.aim) taken.push({ x: data.aim.x, y: data.aim.y, r: 19 / unit });
     drawGym(svg, data, scale, unit, taken);
     if (unit) drawPins(svg, data, groups, unit);
-    if (unit) handlers.view?.(wholeInView());
+    if (unit) handlers.view?.(wholeInView(heading()));
   }
 
   if (handlers) {
@@ -114,6 +158,7 @@ export function createMap(host, handlers = null) {
         const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         const dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
         moved = true;
+        halt();
         svg.setPointerCapture(e.pointerId);
         if (pinch) {
           // The point between the fingers stays between the fingers.
@@ -130,6 +175,7 @@ export function createMap(host, handlers = null) {
       }
       if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) moved = true;
       if (!moved) return;
+      halt();
       // Capture: redrawing removes the element the finger started on.
       svg.setPointerCapture(e.pointerId);
       if (grabbed) { handlers.drag(toGrid(e.clientX, e.clientY)); return; }
@@ -150,6 +196,7 @@ export function createMap(host, handlers = null) {
     window.addEventListener('pointercancel', release);
     svg.addEventListener('wheel', (e) => {
       e.preventDefault();
+      halt();
       const held = toGrid(e.clientX, e.clientY);
       view.w = clampZoom(view.w * (e.deltaY > 0 ? 1.15 : 0.87));
       const now = toGrid(e.clientX, e.clientY);
@@ -176,7 +223,7 @@ export function createMap(host, handlers = null) {
      */
     render(next) {
       const key = `${next.cols}×${next.rows} ${next.gymName || ''}`;
-      if (key !== gymKey) { gymKey = key; view = null; }
+      if (key !== gymKey) { gymKey = key; halt(); view = null; corner = null; }
       data = next;
       svg.setAttribute('aria-label', next.label || 'Gym map');
       draw();
@@ -189,14 +236,12 @@ export function createMap(host, handlers = null) {
         .filter((g) => g.px < radius)
         .sort((a, b) => a.px - b.px);
     },
-    getView: () => view && { ...view },
-    setView(v) { if (v) { view = { ...v }; draw(); } },
+    getView: () => view && { ...heading() },
+    setView(v) { if (v && view) go({ ...v }); },
     fit() {
       if (!view) return;
-      view.w = fitWidth();
-      view.x = data.cols / 2 - view.w / 2;
-      view.y = data.rows / 2 - height() / 2;
-      draw();
+      const w = fitWidth();
+      go({ w, x: data.cols / 2 - w / 2, y: data.rows / 2 - heightAt(w) / 2 });
     },
     /** Zooms onto a wall. */
     focus(points) {
@@ -204,33 +249,26 @@ export function createMap(host, handlers = null) {
       const xs = points.map((p) => p[0]);
       const ys = points.map((p) => p[1]);
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      view.w = Math.max(7, x1 - x0 + 4, (y1 - y0 + 3) * svg.clientWidth / svg.clientHeight);
-      view.x = (x0 + x1) / 2 - view.w / 2;
-      view.y = (y0 + y1) / 2 - height() / 2;
-      draw();
+      const w = Math.max(7, x1 - x0 + 4, (y1 - y0 + 3) * svg.clientWidth / svg.clientHeight);
+      go({ w, x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - heightAt(w) / 2 });
     },
     /** Zooms in until the number holding `item` splits. False when no zoom would split it. */
     split(item) {
       const group = groups.find((g) => g.items.some((i) => i.item === item));
       if (!view || !group) return false;
       const width = svg.clientWidth;
-      const w = Math.min(view.w, splitWidth(group.items, { width, height: svg.clientHeight, apart: SPLIT_PX, min: MIN_VIEW }));
+      const w = Math.min(heading().w, splitWidth(group.items, { width, height: svg.clientHeight, apart: SPLIT_PX, min: MIN_VIEW }));
       if (cluster(group.items, CLUSTER_PX * w / width).length < 2) return false;
       const mid = (k) => (Math.min(...group.items.map((i) => i[k])) + Math.max(...group.items.map((i) => i[k]))) / 2;
-      view.w = w;
-      view.x = mid('x') - w / 2;
-      view.y = mid('y') - height() / 2;
-      draw();
+      go({ w, x: mid('x') - w / 2, y: mid('y') - heightAt(w) / 2 });
       return true;
     },
     /** Zooms in to `width` grid units on a point and centres it in the map above screen row `bottom`. */
     aim([x, y], bottom, width) {
       if (!view) return;
-      view.w = Math.min(view.w, width);
+      const w = Math.min(heading().w, width);
       const free = Math.max(80, Math.min(svg.clientHeight, bottom - svg.getBoundingClientRect().top));
-      view.x = x - view.w / 2;
-      view.y = y - free / 2 / px();
-      draw();
+      go({ w, x: x - w / 2, y: y - free / 2 * w / svg.clientWidth });
     }
   };
 }
