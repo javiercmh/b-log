@@ -1,9 +1,9 @@
-// progress.js — the Progress screen: headline tiles and a stacked bar chart of tops per period.
+// progress.js — the Progress screen: climbing frequency, headline tiles and a stacked bar chart of tops per period.
 // Bar colours are the gym's own grade colours (identity is fixed by the hold colour), so the
 // legend, per-bar details and the table view always carry the grade names as well.
 
 import * as store from './store.js';
-import { topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart } from './stats.js';
+import { topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart, frequency, isTop } from './stats.js';
 import { $, h } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -14,6 +14,7 @@ const M = { top: 10, right: 6, bottom: 24, left: 26 };
 
 let period = 'week';
 let activeIndex = null;
+let activeDay = null;
 
 export function init() {
   for (const btn of document.querySelectorAll('.seg')) {
@@ -70,12 +71,69 @@ export function render() {
   $('tiles-caption').textContent = period === 'month'
     ? 'Last 12 months, compared with the 12 before'
     : 'Last 12 weeks, compared with the 12 before';
+  renderFrequency(grades, today);
   const firsts = firstTopIds(store.sends);
   renderTiles(summary(inRange, grades, firsts), summary(before, grades, firsts));
   renderGradeBars(inRange, grades);
   renderChart(buckets, grades);
   renderLegend(buckets, grades);
   renderTable(buckets, grades);
+}
+
+/** The last 7 days as dots and days per week for 12 weeks. The Weeks / Months switch doesn't apply. */
+function renderFrequency(grades, today) {
+  const card = $('frequency');
+  const focused = card.contains(document.activeElement) ? document.activeElement.dataset.date : null;
+  const { days, count, weeks, average } = frequency(store.sends, today);
+  const parts = [h('h2', { text: 'How often you climb' })];
+  if (!days.some((d) => d.date === activeDay && d.climbed)) activeDay = null;
+
+  if (count) {
+    parts.push(h('p', { class: 'freq-head' }, h('b', { text: String(count) }),
+      ` climbing day${count === 1 ? '' : 's'} in the last 7`));
+    parts.push(h('div', { class: 'freq-days' }, ...days.map((d) => {
+      const tops = d.sends.filter(isTop).length;
+      const long = parseIso(d.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+      const label = d.climbed ? `${long}: ${tops} top${tops === 1 ? '' : 's'}${tops ? '' : ', tries only'}` : `${long}: no climbing`;
+      const dot = h('span', { class: `freq-dot${tops ? ' topped' : d.climbed ? ' tried' : ''}`, 'aria-hidden': 'true', text: tops ? String(tops) : '' });
+      const name = h('span', { class: 'freq-name', 'aria-hidden': 'true', text: parseIso(d.date).toLocaleDateString('en-GB', { weekday: 'short' }) });
+      const cls = `freq-day${d.date === today ? ' today' : ''}`;
+      // Only a climbing day has details to open.
+      if (!d.climbed) return h('span', { class: cls, role: 'img', 'aria-label': label }, dot, name);
+      return h('button', {
+        type: 'button', class: cls, 'data-date': d.date, 'aria-label': label, 'aria-expanded': String(d.date === activeDay),
+        onclick: () => { activeDay = activeDay === d.date ? null : d.date; renderFrequency(grades, today); }
+      }, dot, name);
+    })));
+    const day = days.find((d) => d.date === activeDay);
+    if (day) parts.push(dayDetails(day, grades));
+  }
+
+  if (weeks.some((w) => w.days)) {
+    const date = (iso) => parseIso(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    parts.push(h('p', { class: 'sheet-label', text: average ? `Days per week · average ${average.toFixed(1)}` : 'Days per week' }),
+      h('div', { class: 'freq-weeks', role: 'img', 'aria-label': `Climbing days per week: ${weeks.map((w) => `week of ${date(w.start)}, ${w.days}`).join('; ')}` },
+        ...weeks.map((w) => h('span', {}, h('em', { text: w.days ? String(w.days) : '' }), h('i', { style: `height:${w.days * 8}px` })))),
+      h('div', { class: 'freq-ends' }, h('span', { text: date(weeks[0].start) }), h('span', { text: 'This week' })));
+  } else if (!count) {
+    parts.push(h('p', { class: 'muted', text: 'Your climbing days appear here.' }));
+  }
+  card.replaceChildren(...parts);
+  if (focused) card.querySelector(`[data-date="${focused}"]`)?.focus({ preventScroll: true });
+}
+
+/** Tops per colour on one day, hardest first, and the tries. */
+function dayDetails(day, grades) {
+  const tops = day.sends.filter(isTop).length;
+  const tried = day.sends.length - tops;
+  const rows = gradeCounts(day.sends, grades).filter((r) => r.flash + r.sent).reverse().map((r) =>
+    h('div', { class: 'tip-row' }, h('span', { class: 'dot', style: `background:${r.grade.color}` }),
+      h('span', { text: r.grade.name }), h('b', { text: String(r.flash + r.sent) })));
+  return h('div', { class: 'chart-tip' },
+    h('div', { class: 'tip-row' }, h('strong', { text: parseIso(day.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) }),
+      h('b', { text: `${tops} top${tops === 1 ? '' : 's'}` })),
+    ...rows,
+    tried ? h('div', { class: 'tip-row' }, h('span', { text: 'Tried, not topped' }), h('b', { text: String(tried) })) : null);
 }
 
 function renderTiles(now, before) {

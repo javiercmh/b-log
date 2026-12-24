@@ -7,7 +7,7 @@ colour of its holds so you know which route it was.
 - **Climb**: the routes you logged stay on the map until their wall is reset. Tap a wall to add one,
   tap a route to log it again. Pinch to zoom, or tap a wall's label to open it. The calendar button
   switches days and counts flashes, sends and tries per colour.
-- **Progress**: tops per week or month as a stacked chart by colour, sessions, flashes and your
+- **Progress**: how often you climb (the last 7 days and days per week), tops per week or month as a stacked chart by colour, sessions, flashes and your
   hardest colour.
 - **Setup**: add your gym from the built-in list (RockTown Kaiserslautern so far) or upload, save and share gym layout files. A fresh install opens here.
   When a built-in gym's map changes, B-log offers the update and keeps your walls and history.

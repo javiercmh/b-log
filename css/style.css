@@ -473,6 +473,24 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 .delta { display: block; font-size: 0.75rem; font-weight: 650; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .delta.up { color: var(--ok); }
 .delta.down { color: var(--danger); }
+/* Progress: how often you climb. */
+.freq-head { font-size: 0.9rem; font-weight: 650; color: var(--muted); }
+.freq-head b { font-size: 1.6rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.freq-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.freq-day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; }
+.freq-dot { width: min(36px, 88%); aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.freq-dot.topped { background: var(--accent); color: var(--on-accent); }
+.freq-dot.tried { background: transparent; border: 2px dashed var(--accent); }
+.freq-day.today .freq-dot { outline: 2px solid var(--text); outline-offset: 2px; }
+.freq-name { font-size: 0.7rem; color: var(--muted); }
+.freq-day.today .freq-name { color: var(--text); font-weight: 800; }
+.freq-weeks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; align-items: end; margin-top: -6px; border-bottom: 1px solid var(--border); }
+.freq-weeks span { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.freq-weeks em { font-style: normal; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.freq-weeks i { width: 100%; max-width: 18px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: 0.6; }
+.freq-weeks span:last-child i { opacity: 1; }
+.freq-ends { display: flex; justify-content: space-between; margin-top: -8px; font-size: 0.7rem; color: var(--muted); }
+
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; height: auto; }
 .chart .axis text { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums; }

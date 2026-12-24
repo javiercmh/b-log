@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeCounts, topBuckets, summary, weekStart, addDays } from '../js/stats.js';
+import { gradeCounts, topBuckets, summary, weekStart, addDays, frequency } from '../js/stats.js';
 
 const grades = [{ id: 'y', name: 'Yellow' }, { id: 'b', name: 'Blue' }, { id: 'r', name: 'Red' }];
 const s = (date, gradeId, result) => ({ date, gradeId, result });
@@ -43,4 +43,27 @@ test('chart axis uses whole-number ticks that fit the data', async () => {
   assert.deepEqual(niceScale(25), { max: 25, ticks: 5 });
   assert.deepEqual(niceScale(26), { max: 30, ticks: 3 });
   assert.deepEqual(niceScale(130), { max: 150, ticks: 3 });
+});
+
+test('frequency counts climbing days, tries included, over 7 days and 12 weeks', () => {
+  // 2026-12-24 is a Thursday.
+  const f = frequency([
+    s('2026-12-08', 'y', 'sent'), s('2026-12-10', 'y', 'sent'), s('2026-12-17', 'y', 'sent'),
+    s('2026-12-19', 'y', 'flash'), s('2026-12-19', 'b', 'sent'), s('2026-12-22', 'r', 'tried')
+  ], '2026-12-24');
+  assert.deepEqual(f.days.map((d) => d.climbed), [false, true, false, false, true, false, false]);
+  assert.equal(f.days[0].date, '2026-12-18');
+  assert.equal(f.count, 2);
+  assert.equal(f.weeks.length, 12);
+  assert.deepEqual(f.weeks.slice(-3).map((w) => [w.start, w.days]), [['2026-12-07', 2], ['2026-12-14', 2], ['2026-12-21', 1]]);
+  // Only the finished weeks since the first log: not the empty ones before it, nor the running week.
+  assert.equal(f.average, 2);
+});
+
+test('frequency has no average before a week is finished, and counts breaks as zero', () => {
+  assert.equal(frequency([], '2026-12-24').average, null);
+  assert.equal(frequency([s('2026-12-22', 'y', 'sent')], '2026-12-24').average, null);
+  assert.equal(frequency([s('2026-12-08', 'y', 'sent')], '2026-12-24').average, 0.5);
+  // A first log from before the window: all 11 finished weeks count.
+  assert.equal(frequency([s('2025-01-01', 'y', 'sent'), s('2026-12-15', 'y', 'sent')], '2026-12-24').average, 1 / 11);
 });

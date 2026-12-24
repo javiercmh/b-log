@@ -72,7 +72,11 @@ over weeks and months.
     mats darker solid, walking plain floor, areas outlined boxes with their label, 2nd floor the
     only dashed outline (zone `color` values are not drawn either). The open wall uses the accent.
   - A pin is drawn on its wall's **current** shape (a reshaped wall in a new layout revision).
-- **Progress**: Weeks (last 12, Monday start) or Months (last 12). Tiles compare the range with
+- **Progress**: **How often you climb** comes first and ignores the Weeks / Months switch: climbing days (any
+  logged boulder, tries included) of the last 7 days, today included, as dots showing that day's tops (dashed =
+  tries only; tap one for tops per colour), then days per week for the last 12 weeks (Monday start) with the
+  average of the finished weeks since the first log. No goal, streak or reminder, and no figure of zero days.
+  Below it, Weeks (last 12, Monday start) or Months (last 12). Tiles compare the range with
   the 12 periods before it: sessions (days with any logged boulder) and tops with a ▲/▼ change,
   flash rate (flashes ÷ first-time tops, i.e. the first top of each route, with both counts),
   and hardest colour topped (by grade order, with the previous range's when it differs). A stacked bar chart of tops per period, coloured by
@@ -155,10 +159,10 @@ Pure logic lives in `geometry.js` and `stats.js` so it can be unit tested in Nod
 | `js/climb.js` | Climb screen: day button and sheet, palette, open wall, tap handling, route and crowd sheets, placing and moving pins, wall reset. |
 | `js/setup.js` | Setup screen: "Add your gym" card and picker sheet when no gym is loaded, row list and sub-pages, layout load/upload/save/share and updates, drag-to-reorder colour lists, app settings. |
 | `js/backup.js` | The app's own Backup & restore bottom sheet and restore confirmation over the host's file pickers, copied from the starter template. |
-| `js/progress.js` | Progress screen: comparison tiles, SVG stacked bar chart, legend, details, table, tops by colour. |
+| `js/progress.js` | Progress screen: climbing frequency card, comparison tiles, SVG stacked bar chart, legend, details, table, tops by colour. |
 | `js/map.js` | SVG renderer in grid units (`viewBox`): static map (Setup) or zoomable map with pan, pinch, number clusters and hit test (Climb); pin icon, static gym thumbnail (`mapThumb`). Receives data; never reads the store. |
 | `js/geometry.js` | Pure: snap to wall/grid, distance along a wall, side-by-side spread, clustering, the zoom that splits a number, polyline midpoint, wall extent. |
-| `js/stats.js` | Pure: routes on the wall for a day, per-grade counts, week/month buckets, summary, chart axis scale, local date helpers. |
+| `js/stats.js` | Pure: routes on the wall for a day, per-grade counts, week/month buckets, summary, climbing frequency, chart axis scale, local date helpers. |
 | `js/dom.js` | `$`, `h()` element builder (text via `textContent`), toast, `attempt()` error wrapper, named swatch, `applyTheme()`. |
 | `js/gyms.js` | Built-in gym layouts (plain layout-file objects with `id` and `revision`) listed in Setup. |
 | `js/store.js` | Loads/validates/saves `data/*.json`. The only module that calls `bridge.js`. |

@@ -144,6 +144,33 @@ export function summary(sends, grades, firsts = firstTopIds(sends)) {
   };
 }
 
+/**
+ * How often the user climbs. A climbing day has any logged boulder, tries included.
+ * `days` are the last 7 days and `weeks` the last 12 (Monday start), both oldest first; `count` is the
+ * climbing days among the 7. `average` is days per week over the finished weeks since the first log,
+ * so the running week and the time before using the app don't lower it (null without such a week).
+ */
+export function frequency(sends, today) {
+  const dates = new Set(sends.map((s) => s.date));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(today, i - 6);
+    return { date, climbed: dates.has(date), sends: sends.filter((s) => s.date === date) };
+  });
+  const thisWeek = weekStart(today);
+  const weeks = Array.from({ length: 12 }, (_, i) => {
+    const start = addDays(thisWeek, 7 * (i - 11));
+    return { start, days: Array.from({ length: 7 }, (_, d) => addDays(start, d)).filter((d) => dates.has(d) && d <= today).length };
+  });
+  const first = [...dates].sort()[0];
+  const done = first ? weeks.slice(0, -1).filter((w) => w.start >= weekStart(first)) : [];
+  return {
+    days,
+    count: days.filter((d) => d.climbed).length,
+    weeks,
+    average: done.length ? done.reduce((sum, w) => sum + w.days, 0) / done.length : null
+  };
+}
+
 /** Axis scale with whole-number ticks: the smallest 1/2/5 step that needs at most 5 ticks. */
 export function niceScale(n) {
   for (let mag = 1; ; mag *= 10) {
