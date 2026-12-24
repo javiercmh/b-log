@@ -4,13 +4,13 @@
 // The floor and walls are neutral on purpose: colour on the map only ever means a logged boulder
 // (ring = difficulty, centre = holds), so a red pin never disappears against a red wall.
 
-import { polylineMidpoint, cluster } from './geometry.js';
+import { polylineMidpoint, cluster, freeSpot } from './geometry.js';
 import { h } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const PAD = 0.6;
-const CLUSTER_PX = 24;   // pins closer than this on screen show as one number
-const DOTS_PX = 9;       // below this many pixels per grid unit, routes are plain dots
+const CLUSTER_PX = 20;   // a pin's width on screen: pins that would overlap show as one number
+const LABEL_PX = 20;     // wall labels, at every zoom
 const MIN_VIEW = 4;      // grid units across at full zoom: enough to split routes standing side by side
 export const PIN_R = 0.5;
 export const mapScale = (cols) => Math.max(1, cols / 13);
@@ -80,8 +80,12 @@ export function createMap(host, handlers = null) {
       const pad = PAD * scale;
       svg.setAttribute('viewBox', `${-pad} ${-pad} ${data.cols + 2 * pad} ${data.rows + 2 * pad}`);
     }
-    drawGym(svg, data, scale, unit);
-    groups = unit ? drawPins(svg, data, unit) : [];
+    // Grouped first: wall labels keep clear of the pins and numbers.
+    groups = unit ? cluster(data.pins, CLUSTER_PX / unit) : [];
+    const taken = groups.map((g) => ({ x: g.x, y: g.y, r: 11 / unit }));
+    if (unit && data.aim) taken.push({ x: data.aim.x, y: data.aim.y, r: 19 / unit });
+    drawGym(svg, data, scale, unit, taken);
+    if (unit) drawPins(svg, data, groups, unit);
     if (unit) handlers.view?.(wholeInView());
   }
 
@@ -210,7 +214,7 @@ export function createMap(host, handlers = null) {
 }
 
 /** Floor, zones, walls and wall labels. `unit` (pixels per grid unit) is set on zoomable maps. */
-function drawGym(svg, view, s, unit) {
+function drawGym(svg, view, s, unit, taken = []) {
   const { cols, rows } = view;
   svg.style.setProperty('--s', s);
   svg.replaceChildren();
@@ -251,9 +255,10 @@ function drawGym(svg, view, s, unit) {
   }
 
   // Wall code / name pill badges; on a zoomable map they keep their size on screen.
-  const labelScale = unit ? (unit < DOTS_PX ? 17 : 23) / unit : s;
+  const labelScale = unit ? LABEL_PX / unit : s;
   const labels = el('g', { class: 'map-labels' }, svg);
   labels.style.setProperty('--s', labelScale);
+  const placed = [];
   for (const w of view.walls) {
     const tag = w.code || w.name;
     if (!tag) continue;
@@ -261,12 +266,14 @@ function drawGym(svg, view, s, unit) {
     const strong = isNew || w.id === view.openWall ? ' strong' : '';
     const text = `${tag.length > 10 ? `${tag.slice(0, 9)}…` : tag}${isNew ? ' NEW' : ''}`;
     const k = 0.78 * labelScale;
-    const pos = w.labelPos || (() => {
+    const wanted = w.labelPos || (() => {
       const m = polylineMidpoint(w.points);
       return [m.x, m.y - (unit ? 1.2 * k : 0.55 * s)];
     })();
     const pillW = Math.max(1.8 * k, text.length * 0.42 * k + 0.7 * k);
     const pillH = 1.05 * k;
+    const pos = unit ? freeSpot(wanted, pillW, pillH, taken, placed) : wanted;
+    placed.push({ x: pos[0], y: pos[1], w: pillW, h: pillH });
     const badge = el('g', { 'data-wall': w.id }, labels);
     el('rect', {
       class: `wall-badge-bg${strong}`, x: pos[0] - pillW / 2, y: pos[1] - pillH / 2,
@@ -278,19 +285,15 @@ function drawGym(svg, view, s, unit) {
 }
 
 /**
- * Route pins on a zoomable map, sized in screen pixels. Pins closer than CLUSTER_PX merge into a
- * number; far out they are dots. Returns the groups for the hit test.
+ * Route pins on a zoomable map, sized in screen pixels, the same at every zoom. Pins that would
+ * overlap merge into a number, so zooming in only ever splits them.
  */
-function drawPins(svg, view, unit) {
+function drawPins(svg, view, groups, unit) {
   const g = el('g', { class: 'map-pins' }, svg);
-  const far = unit < DOTS_PX;
-  const groups = cluster(view.pins, (far ? 1 : CLUSTER_PX) / unit);
   for (const group of groups) {
     // A number or a pin steps back only when everything in it does.
-    const layer = !far && group.items.every((p) => p.faded) ? el('g', { class: 'faded' }, g) : g;
-    if (far) {
-      for (const pin of group.items) el('circle', { cx: pin.x, cy: pin.y, r: 3.5 / unit, fill: pin.ring, ...(pin.faded ? { class: 'faded' } : {}) }, g);
-    } else if (group.items.length > 1) {
+    const layer = group.items.every((p) => p.faded) ? el('g', { class: 'faded' }, g) : g;
+    if (group.items.length > 1) {
       el('circle', { class: 'pin-count-bg', cx: group.x, cy: group.y, r: 11 / unit, 'stroke-width': 1.5 / unit }, layer);
       el('text', { class: 'pin-count', x: group.x, y: group.y + 4.3 / unit, 'text-anchor': 'middle', 'font-size': 12 / unit }, layer)
         .textContent = String(group.items.length);
@@ -304,7 +307,6 @@ function drawPins(svg, view, unit) {
     el('circle', { class: 'pin-aim', cx: view.aim.x, cy: view.aim.y, r: 19 / unit, 'stroke-width': 2.5 / unit }, g);
     drawPin(g, { ...view.aim, result: 'sent' }, 10 / unit / PIN_R);
   }
-  return groups;
 }
 
 function drawZoneLabel(parent, z, s) {

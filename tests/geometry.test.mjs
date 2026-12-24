@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { snapToWall, snapToGrid, wallExtent, polylineMidpoint, wallLength, distanceAlong, pointAlong, spread, cluster } from '../js/geometry.js';
+import { freeSpot } from '../js/geometry.js';
 
 const walls = [
   { id: 'a', name: 'A', points: [[0, 0], [10, 0]] },
@@ -63,4 +64,13 @@ test('spread keeps routes side by side, in order and on the wall', () => {
 test('cluster groups what is closer than the radius', () => {
   const groups = cluster([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 5, y: 0 }], 2);
   assert.deepEqual(groups.map((g) => g.items.length), [2, 1]);
+});
+
+test('a label stays put unless something covers it, then moves to a free spot', () => {
+  assert.deepEqual(freeSpot([5, 5], 2, 1, [{ x: 9, y: 9, r: 0.5 }]), [5, 5]);
+  const pin = { x: 5, y: 5, r: 0.5 };
+  const [x, y] = freeSpot([5, 5], 2, 1, [pin]);
+  assert.ok(Math.hypot(Math.max(Math.abs(pin.x - x) - 1, 0), Math.max(Math.abs(pin.y - y) - 0.5, 0)) >= pin.r);
+  assert.notDeepEqual(freeSpot([5, 5], 2, 1, [], [{ x: 5, y: 5, w: 2, h: 1 }]), [5, 5]);
+  assert.deepEqual(freeSpot([5, 5], 2, 1, [{ x: 5, y: 5, r: 50 }]), [5, 5]);
 });

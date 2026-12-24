@@ -149,3 +149,22 @@ export function cluster(items, radius) {
 function round2(n) {
   return Math.round(n * 100) / 100;
 }
+
+/**
+ * Where to draw a `w`×`h` label wanted at [x, y]: there if it is free, else the nearest of a few
+ * spots around it that covers none of the `circles` ({x, y, r}) or `boxes` ({x, y, w, h}, x/y the
+ * centre). Falls back to [x, y] when everything around is taken.
+ */
+export function freeSpot([x, y], w, h, circles, boxes = []) {
+  const covers = (cx, cy) => circles.some((c) => Math.hypot(
+    Math.max(Math.abs(c.x - cx) - w / 2, 0), Math.max(Math.abs(c.y - cy) - h / 2, 0)) < c.r)
+    || boxes.some((b) => Math.abs(b.x - cx) < (b.w + w) / 2 && Math.abs(b.y - cy) < (b.h + h) / 2);
+  for (const step of [0, 0.6, 1.2, 1.8, 2.4]) {
+    // Below first (the other side of the wall), then sideways, up and the diagonals.
+    for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+      const spot = [x + dx * step * w / 2, y + dy * step * h];
+      if (!covers(spot[0], spot[1])) return spot;
+    }
+  }
+  return [x, y];
+}
