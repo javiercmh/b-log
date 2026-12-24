@@ -14,6 +14,9 @@ over weeks and months.
 
 - **Start tab**: Climb once a gym is loaded; a fresh install (no walls and no outline,
   `store.hasGym()` false) opens on **Setup**, where the gym is added.
+- **Android Back** (`js/back.js`) goes one step at a time and ends on Climb; a further Back closes the app: an open
+  dialog, then the selected pin or new route, the open wall, a Setup sub-page, then the other tab. Before a gym is
+  added, Setup is the start screen, so Back closes the app there. Nothing else may push or pop history.
 - **Climb** (default tab once a gym is loaded) fills the screen: day button, colour palette
   and the map, which takes the remaining height.
   - A **route** is one boulder on a wall. It **stays on the map** from the day it was first logged
@@ -145,6 +148,7 @@ Pure logic lives in `geometry.js` and `stats.js` so it can be unit tested in Nod
 | `index.html` | Shell: three panes (`#pane-climb`, `#pane-progress`, `#pane-setup` with `#setup-home` list and `#setup-page` sub-pages), the log/edit `<dialog id="sheet">`, the add-a-gym `<dialog id="gym-sheet">`, toast, tab bar (inline SVG icons). |
 | `css/style.css` | Light/dark tokens (`prefers-color-scheme`, overridden by `:root[data-theme]`), `--sa-*` safe-area tokens, map, sheet, setup, chart styles. |
 | `js/app.js` | Entry point: loads the store, applies the theme, shows the damaged-file banner, tab switching, day rollover on `visibilitychange`. |
+| `js/back.js` | Android Back: the one history entry kept while the app is away from its start screen. |
 | `js/climb.js` | Climb screen: day button and sheet, palette, open wall, tap handling, route and crowd sheets, placing and moving pins, wall reset. |
 | `js/setup.js` | Setup screen: "Add your gym" card and picker sheet when no gym is loaded, row list and sub-pages, layout load/upload/save/share and updates, drag-to-reorder colour lists, app settings. |
 | `js/backup.js` | The app's own Backup & restore dialog over the host's file pickers, copied from the starter template. |

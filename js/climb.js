@@ -20,7 +20,6 @@ let openWall = null;     // id of the wall zoomed into, with its route list
 let placing = null;      // { wallId, x, y, gradeId, holdId } while a new pin is placed
 let focus = null;        // { key | null, drag, undo } after tapping a pin, or a number (key null)
 let back = null;         // the view before that, to return to
-let entry = 'none';      // the history entry that lets Android Back leave: none, held or unwinding
 let sheetWanted = false; // false once the code closes the sheet itself
 let map = null;
 let drawnAim = null;     // where the highlighted pin is drawn (spread from its neighbours)
@@ -42,12 +41,6 @@ export function init() {
   dialog.addEventListener('close', () => { if (!dialog.open && sheetWanted) leaveSheet(); });
   // A tap on the backdrop closes it; a docked sheet has none, the map above it stays in use.
   dialog.addEventListener('click', (e) => { if (e.target === dialog && !dialog.classList.contains('docked')) leaveSheet(); });
-  window.addEventListener('popstate', () => {
-    const was = entry;
-    entry = 'none';
-    if (was === 'held' && (placing || focus)) leaveSheet();
-    else syncBack();
-  });
 }
 
 function closeSheet() {
@@ -64,16 +57,15 @@ function leaveSheet() {
   if (view) map.setView(view);
 }
 
-/** One history entry while something is selected or placed, so that Android Back leaves it. */
-function syncBack() {
-  const wanted = Boolean(placing || focus);
-  if (wanted && entry === 'none') {
-    history.pushState({ blog: 'selection' }, '');
-    entry = 'held';
-  } else if (!wanted && entry === 'held') {
-    entry = 'unwinding';
-    history.back();
-  }
+/** Whether Android Back has something to leave on this screen. */
+export function canGoBack() {
+  return Boolean(placing || focus || openWall || $('sheet').open);
+}
+
+/** Leaves the sheet or the selected pin first, then the open wall. */
+export function goBack() {
+  if (placing || focus || $('sheet').open) leaveSheet();
+  else { openWall = null; render(); map.fit(); }
 }
 
 /** Called when another tab is shown: a docked sheet is not modal, so it has to be closed. */
@@ -145,7 +137,6 @@ function spots(routes, walls, aimed) {
 }
 
 export function render() {
-  syncBack();
   const today = localIso();
   // Today needs no label: just the calendar. A past day shows its date and the arrows.
   const past = day < today;

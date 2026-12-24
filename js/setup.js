@@ -107,6 +107,11 @@ export function openPage(name) {
   window.scrollTo(0, 0);
 }
 
+/** Whether a sub-page is shown rather than the list. */
+export function onSubPage() {
+  return page !== null;
+}
+
 export async function refreshHostControls() {
   const section = $('host-app-section');
   const backupBtn = $('btn-host-backup');

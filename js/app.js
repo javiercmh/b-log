@@ -5,6 +5,7 @@ import * as climb from './climb.js';
 import * as progress from './progress.js';
 import * as setup from './setup.js';
 import { $, applyTheme } from './dom.js';
+import { installBack, openDialogs, cancelDialog } from './back.js';
 
 const screens = { climb, progress, setup };
 let current = 'climb';
@@ -56,4 +57,21 @@ document.addEventListener('visibilitychange', () => {
 
 // A fresh install has nothing to log on yet, so it opens on Setup, where the gym is added.
 show(store.hasGym() ? 'climb' : 'setup');
+
+// Android Back: dialogs, then what is selected on Climb or the Setup sub-page, then Climb. Before a gym is added,
+// Setup is the start screen, so Back closes the app there. The route sheet (#sheet) belongs to the Climb screen.
+const topDialog = () => openDialogs().filter((dialog) => dialog.id !== 'sheet').at(-1);
+const onSetupSubPage = () => current === 'setup' && setup.onSubPage();
+installBack({
+  isOpen: () => Boolean(topDialog() || onSetupSubPage() ||
+    (current === 'climb' ? climb.canGoBack() : current !== 'setup' || store.hasGym())),
+  closeTop() {
+    const dialog = topDialog();
+    if (dialog) cancelDialog(dialog);
+    else if (current === 'climb') climb.goBack();
+    else if (onSetupSubPage()) setup.openPage(null);
+    else show('climb');
+  }
+});
+
 setup.render();   // shows the Setup tab's dot when a built-in gym has a newer layout
