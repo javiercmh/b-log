@@ -11,7 +11,7 @@ const node = () => ({
 globalThis.document = { createElementNS: node, createElement: node };
 globalThis.window = { scrollX: 0, scrollY: 0, addEventListener: (type, fn) => { onWindow[type] = fn; }, matchMedia: () => ({ matches: true }) };
 globalThis.ResizeObserver = class { observe() {} };
-const { createMap } = await import('../js/map.js');
+const { createMap, pinScale } = await import('../js/map.js');
 
 test('a second finger cancels a pin drag, whichever finger lifts first', () => {
   for (const first of [1, 2]) {
@@ -31,4 +31,16 @@ test('a second finger cancels a pin drag, whichever finger lifts first', () => {
     finger('pointerup', 3 - first, 150, 250);
     assert.deepEqual(calls, ['drag', 'cancel']);
   }
+});
+
+test('pins grow with zoom, and two routes side by side still split', () => {
+  assert.equal(pinScale(10), 1);
+  assert.equal(pinScale(500), 1.6);
+  // The merge distance in grid units must shrink as the map zooms in.
+  for (let unit = 5; unit < 200; unit++) assert.ok(pinScale(unit + 1) / (unit + 1) < pinScale(unit) / unit);
+  const map = createMap(node(), { onTap() {}, view() {}, grab: () => false });
+  const pins = [{ x: 5, y: 5, item: 'a', result: 'sent' }, { x: 5.5, y: 5, item: 'b', result: 'sent' }];
+  map.render({ cols: 12, rows: 16, walls: [], pins });
+  assert.equal(map.split('a'), true);
+  assert.equal(map.hits([5, 5], 100).length, 2);
 });

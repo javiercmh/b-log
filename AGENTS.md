@@ -27,15 +27,18 @@ over weeks and months.
     shown day. The selected colour is remembered (`data/settings.json`) and preselects the
     difficulty of a new route.
   - **No filters.** Once something is logged on the shown day, routes not logged that day are
-    **faded** (a number only when all of its routes are). Before the first log nothing is faded.
+    **faded** (a number only when all of its routes are) over a solid backing, so the wall never
+    shows through. Before the first log nothing is faded.
   - **Day button**: a calendar icon on today (no "Today" label); a past day shows its date and
     ‹ ›. It opens the day sheet: choose the day, and the summary (flash / sent / tried per colour
     and total tops).
   - **Map**: pan, pinch or wheel to zoom. Zooms the app makes itself (selecting, a number, a wall,
     going back, Whole gym) are animated, unless the system asks for reduced motion. A **Whole gym** button at the bottom of the map fits
     everything; it shows only when part of the gym is off screen, and not while placing a pin.
-    Pins and wall labels keep their size on screen at **every zoom**. Only pins that would
-    overlap (closer than 20 px) merge into a **number**, so zooming in only ever splits them. A wall
+    Wall labels keep their size on screen at **every zoom**. Pins and numbers grow as the map
+    zooms in, up to 1.6× (`pinScale()` in `map.js`), slower than the map itself. Only pins that
+    would overlap (closer than 20 px, growing with them) merge into a **number**, so zooming in
+    only ever splits them. A wall
     label that would be covered steps aside (`freeSpot()` in `geometry.js`).
   - **Side by side**: two routes are never on top of each other. On screen, routes on one wall are
     spread along it at least 0.5 grid units apart (`spread()` in `geometry.js`), never away from

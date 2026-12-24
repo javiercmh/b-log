@@ -9,13 +9,20 @@ import { h } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const PAD = 0.6;
-const CLUSTER_PX = 20;   // a pin's width on screen: pins that would overlap show as one number
+const CLUSTER_PX = 20;   // pins that would overlap show as one number (grows with them, see pinScale)
+const GROW_FROM = 18;    // screen pixels per grid unit from which pins and numbers grow
+const GROW_MAX = 1.6;    // keeps CLUSTER_PX * GROW_MAX under SPLIT_PX, so a tapped number still splits
 const SPLIT_PX = 36;     // how far apart a tapped number's closest pins are put
 const LABEL_PX = 20;     // wall labels, at every zoom
 const MIN_VIEW = 4;      // grid units across at full zoom: enough to split routes standing side by side
 const ZOOM_MS = 300;     // a zoom the app makes itself; pan and pinch follow the fingers
 export const PIN_R = 0.5;
 export const mapScale = (cols) => Math.max(1, cols / 13);
+/**
+ * How much bigger pins and numbers are drawn at `unit` screen pixels per grid unit. It grows with
+ * the square root, slower than the map, so zooming in still only ever splits numbers.
+ */
+export const pinScale = (unit) => Math.max(1, Math.min(GROW_MAX, Math.sqrt(unit / GROW_FROM)));
 
 function el(name, attrs = {}, parent = null) {
   const node = document.createElementNS(NS, name);
@@ -126,9 +133,10 @@ export function createMap(host, handlers = null) {
       svg.setAttribute('viewBox', `${-pad} ${-pad} ${data.cols + 2 * pad} ${data.rows + 2 * pad}`);
     }
     // Grouped first: wall labels keep clear of the pins and numbers.
-    groups = unit ? cluster(data.pins, CLUSTER_PX / unit) : [];
-    const taken = groups.map((g) => ({ x: g.x, y: g.y, r: 11 / unit }));
-    if (unit && data.aim) taken.push({ x: data.aim.x, y: data.aim.y, r: 19 / unit });
+    const k = unit ? pinScale(unit) : 1;
+    groups = unit ? cluster(data.pins, CLUSTER_PX * k / unit) : [];
+    const taken = groups.map((g) => ({ x: g.x, y: g.y, r: 11 * k / unit }));
+    if (unit && data.aim) taken.push({ x: data.aim.x, y: data.aim.y, r: 19 * k / unit });
     drawGym(svg, data, scale, unit, taken);
     if (unit) drawPins(svg, data, groups, unit);
     if (unit) handlers.view?.(wholeInView(heading()));
@@ -262,7 +270,7 @@ export function createMap(host, handlers = null) {
       if (!view || !group) return false;
       const width = svg.clientWidth;
       const w = Math.min(heading().w, splitWidth(group.items, { width, height: svg.clientHeight, apart: SPLIT_PX, min: MIN_VIEW }));
-      if (cluster(group.items, CLUSTER_PX * w / width).length < 2) return false;
+      if (cluster(group.items, CLUSTER_PX * pinScale(width / w) * w / width).length < 2) return false;
       const mid = (k) => (Math.min(...group.items.map((i) => i[k])) + Math.max(...group.items.map((i) => i[k]))) / 2;
       go({ w, x: mid('x') - w / 2, y: mid('y') - heightAt(w) / 2 });
       return true;
@@ -349,27 +357,35 @@ function drawGym(svg, view, s, unit, taken = []) {
 }
 
 /**
- * Route pins on a zoomable map, sized in screen pixels, the same at every zoom. Pins that would
- * overlap merge into a number, so zooming in only ever splits them.
+ * Route pins on a zoomable map, sized in screen pixels and growing a little as the map zooms in
+ * (pinScale). Pins that would overlap merge into a number, so zooming in only ever splits them.
  */
 function drawPins(svg, view, groups, unit) {
   const g = el('g', { class: 'map-pins' }, svg);
+  const px = pinScale(unit) / unit;   // one pin pixel, in grid units
   for (const group of groups) {
-    // A number or a pin steps back only when everything in it does.
-    const layer = group.items.every((p) => p.faded) ? el('g', { class: 'faded' }, g) : g;
-    if (group.items.length > 1) {
-      el('circle', { class: 'pin-count-bg', cx: group.x, cy: group.y, r: 11 / unit, 'stroke-width': 1.5 / unit }, layer);
-      el('text', { class: 'pin-count', x: group.x, y: group.y + 4.3 / unit, 'text-anchor': 'middle', 'font-size': 12 / unit }, layer)
+    const [pin] = group.items;
+    const many = group.items.length > 1;
+    const r = (many ? 11 : pin.small ? 6.5 : 8.5) * px;
+    // A number or a pin steps back only when everything in it does. Its backing stays solid, so
+    // the wall never shows through.
+    const faded = group.items.every((p) => p.faded);
+    if (faded) {
+      const rim = many ? r : r / PIN_R * rimRadius(pin);
+      el('circle', { class: 'pin-back', cx: group.x, cy: group.y, r: rim }, g);
+    }
+    const layer = faded ? el('g', { class: 'faded' }, g) : g;
+    if (many) {
+      el('circle', { class: 'pin-count-bg', cx: group.x, cy: group.y, r, 'stroke-width': 1.5 * px }, layer);
+      el('text', { class: 'pin-count', x: group.x, y: group.y + 4.3 * px, 'text-anchor': 'middle', 'font-size': 12 * px }, layer)
         .textContent = String(group.items.length);
     } else {
-      const pin = group.items[0];
-      const r = (pin.small ? 6.5 : 8.5) / unit;
       drawPin(layer, pin, r / PIN_R);
     }
   }
   if (view.aim) {
-    el('circle', { class: 'pin-aim', cx: view.aim.x, cy: view.aim.y, r: 19 / unit, 'stroke-width': 2.5 / unit }, g);
-    drawPin(g, { result: 'sent', ...view.aim }, 10 / unit / PIN_R);
+    el('circle', { class: 'pin-aim', cx: view.aim.x, cy: view.aim.y, r: 19 * px, 'stroke-width': 2.5 * px }, g);
+    drawPin(g, { result: 'sent', ...view.aim }, 10 * px / PIN_R);
   }
 }
 
@@ -387,6 +403,8 @@ const half = (x, y, r) => {
   return `M${x + c} ${y - c}A${r} ${r} 0 0 1 ${x - c} ${y + c}Z`;
 };
 
+const rimRadius = (pin) => PIN_R + (pin.result === 'flash' ? 0.3 : 0.12);
+
 /**
  * Centre = hold colour (split for two-colour holds, empty when none was recorded), ring = difficulty colour.
  * Shape carries the result so colour is never the only cue: solid ring = sent,
@@ -395,7 +413,7 @@ const half = (x, y, r) => {
 function drawPin(parent, pin, s = 1) {
   const g = el('g', { class: `pin pin-${pin.result}` }, parent);
   g.style.setProperty('--s', s);   // stroke widths follow this pin's size
-  el('circle', { class: 'pin-rim', cx: pin.x, cy: pin.y + 0.06 * s, r: (PIN_R + (pin.result === 'flash' ? 0.3 : 0.12)) * s }, g);
+  el('circle', { class: 'pin-rim', cx: pin.x, cy: pin.y + 0.06 * s, r: rimRadius(pin) * s }, g);
   if (pin.result === 'flash') {
     el('circle', { class: 'pin-halo', cx: pin.x, cy: pin.y, r: (PIN_R + 0.24) * s, stroke: pin.ring }, g);
   }

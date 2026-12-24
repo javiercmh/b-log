@@ -219,7 +219,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(var(--toast-h, 60px) + 6px); }
 
 /* Routes of other days, once something is logged on the shown one. */
-.faded { opacity: 0.3; }
+.faded { opacity: 0.62; }
+.pin-back { fill: var(--surface-solid); }
 
 /* Route rows: the open wall's list and the sheets. */
 .wall-panel { padding: 10px 12px; gap: 4px; }
