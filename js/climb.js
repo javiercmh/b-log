@@ -21,7 +21,10 @@ let drawnAim = null;     // where the pin being placed is drawn (spread from its
 let shown = [];          // the routes on the walls on the shown day
 
 export function init() {
-  map = createMap($('climb-map'), { onTap: handleTap, grab: grabPin, drag: movePin });
+  map = createMap($('climb-map'), {
+    onTap: handleTap, grab: grabPin, drag: movePin,
+    view: (whole) => { $('map-fit').hidden = whole || Boolean(placing); }   // nothing to zoom out to
+  });
 
   $('day-prev').onclick = () => setDay(addDays(day, -1));
   $('day-next').onclick = () => setDay(addDays(day, 1));

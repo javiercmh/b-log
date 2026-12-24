@@ -28,8 +28,10 @@ over weeks and months.
   - **Day button**: a calendar icon on today (no "Today" label); a past day shows its date and
     ‹ ›. It opens the day sheet: choose the day, and the summary (flash / sent / tried per colour
     and total tops).
-  - **Map**: pan, pinch or wheel to zoom; **Whole gym** fits everything. Pins keep their size on
-    screen. Pins closer than 24 px merge into a **number**; very far out they are plain dots.
+  - **Map**: pan, pinch or wheel to zoom. A **Whole gym** button at the bottom of the map fits
+    everything; it shows only when part of the gym is off screen, and not while placing a pin.
+    Pins keep their size on screen. Pins closer than 24 px merge into a **number**; very far out
+    they are plain dots.
   - **Side by side**: two routes are never on top of each other. On screen, routes on one wall are
     spread along it at least 0.5 grid units apart (`spread()` in `geometry.js`), never away from
     the wall, so zooming in always splits a number. Saved `x`/`y` are not changed by this.

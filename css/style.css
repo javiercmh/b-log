@@ -200,13 +200,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* Climb fills the screen: the map takes what the palette and the open wall leave. */
-#pane-climb.active { height: calc(100dvh - max(12px, var(--sa-top)) - var(--tabbar-h) - 20px - var(--sa-bottom)); min-height: 480px; gap: 8px; }
+#pane-climb.active { height: calc(100dvh - max(12px, var(--sa-top)) - var(--tabbar-h) - 8px - var(--sa-bottom)); margin-bottom: -12px; min-height: 480px; gap: 8px; }
 #climb-main { flex: 1; min-height: 0; gap: 8px; }
 #climb-main > * { flex: 0 0 auto; }
 #climb-main > .climb-map-card { flex: 1 1 0; min-height: 0; position: relative; padding: 4px; overflow: hidden; }
 .climb-map-card .map-host { position: absolute; inset: 4px; width: auto; }
 .climb-map-card .map-svg { width: 100%; height: 100%; touch-action: none; }
-.map-fit { position: absolute; left: 10px; top: 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 11px; font-size: 0.78rem; font-weight: 650; }
+.map-fit {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; white-space: nowrap;
+  border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+  font-size: 0.9rem; font-weight: 650; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.map-fit[hidden] { display: none; }
+.map-fit svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The pill stays put; the Undo toast makes room by appearing above it. */
+body:has(#pane-climb.active #map-fit:not([hidden])):has(#wall-panel[hidden]) .toast { bottom: calc(var(--tabbar-h) + 66px + var(--sa-bottom)); }
 
 /* Routes of other days, once something is logged on the shown one. */
 .faded { opacity: 0.3; }

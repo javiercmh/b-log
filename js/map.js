@@ -50,6 +50,8 @@ export function createMap(host, handlers = null) {
   };
   const fitWidth = () => Math.max(data.cols + 2 * PAD, (data.rows + 2 * PAD) * svg.clientWidth / svg.clientHeight);
   const clampZoom = (w) => Math.max(MIN_VIEW, Math.min(fitWidth() * 1.2, w));
+  const wholeInView = () => view.x <= 0.01 && view.y <= 0.01
+    && view.x + view.w >= data.cols - 0.01 && view.y + height() >= data.rows - 0.01;
   // After a pan or pinch the centre stays over the gym, so the map can never be lost.
   const clampPan = () => {
     const h_ = height();
@@ -80,6 +82,7 @@ export function createMap(host, handlers = null) {
     }
     drawGym(svg, data, scale, unit);
     groups = unit ? drawPins(svg, data, unit) : [];
+    if (unit) handlers.view?.(wholeInView());
   }
 
   if (handlers) {
