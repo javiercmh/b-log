@@ -432,8 +432,8 @@ function secondColour(kind, c) {
       if (!attempt(() => { added = store.addTwoTone(c.id); })) return;
       render();
       const input = $('hold-list').querySelector(`[data-second-of="${added.id}"]`);
-      input.scrollIntoView({ block: 'nearest' });
-      input.focus();
+      input.scrollIntoView({ block: 'center' });   // 'nearest' can leave it under the tab bar
+      input.focus({ preventScroll: true });
     }
   });
 }

@@ -331,11 +331,12 @@ function drawPin(parent, pin, s = 1) {
   if (pin.result === 'flash') {
     el('circle', { class: 'pin-halo', cx: pin.x, cy: pin.y, r: (PIN_R + 0.24) * s, stroke: pin.ring }, g);
   }
-  el('circle', {
-    class: 'pin-dot', cx: pin.x, cy: pin.y, r: PIN_R * s,
-    fill: pin.fill || 'var(--surface-solid)', stroke: pin.ring
-  }, g);
-  if (pin.fill2) el('path', { d: half(pin.x, pin.y, (PIN_R - 0.1) * s), fill: pin.fill2 }, g);   // inside the ring
+  const dot = { class: 'pin-dot', cx: pin.x, cy: pin.y, r: PIN_R * s };
+  el('circle', { ...dot, fill: pin.fill || 'var(--surface-solid)', stroke: pin.ring }, g);
+  if (pin.fill2) {   // the ring again on top, so a dashed ring's gaps show each half
+    el('path', { d: half(pin.x, pin.y, PIN_R * s), fill: pin.fill2 }, g);
+    el('circle', { ...dot, fill: 'none', stroke: pin.ring }, g);
+  }
 }
 
 /**
@@ -344,11 +345,12 @@ function drawPin(parent, pin, s = 1) {
 export function pinIcon({ ring, fill, fill2, result }) {
   const svg = el('svg', { viewBox: '-1 -1 2 2', 'aria-hidden': 'true' });
   if (result === 'flash') el('circle', { r: 0.86, fill: 'none', stroke: ring, 'stroke-width': 0.13 }, svg);
-  el('circle', {
-    r: 0.56, fill: fill || 'var(--surface-solid)', stroke: ring, 'stroke-width': 0.22,
-    ...(result === 'tried' ? { 'stroke-dasharray': '0.3 0.18' } : {})
-  }, svg);
-  if (fill2) el('path', { d: half(0, 0, 0.45), fill: fill2 }, svg);
+  const dot = { r: 0.56, stroke: ring, 'stroke-width': 0.22, ...(result === 'tried' ? { 'stroke-dasharray': '0.3 0.18' } : {}) };
+  el('circle', { ...dot, fill: fill || 'var(--surface-solid)' }, svg);
+  if (fill2) {
+    el('path', { d: half(0, 0, 0.56), fill: fill2 }, svg);
+    el('circle', { ...dot, fill: 'none' }, svg);
+  }
   return svg;
 }
 

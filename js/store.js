@@ -637,7 +637,7 @@ export function addTwoTone(id) {
   const [r, g, b] = rgb(src.color);
   const color2 = 0.299 * r + 0.587 * g + 0.114 * b > 170 ? '#111111' : '#f8fafc';
   const c = { id: uid('h'), name: `${src.name}/${nearestHoldName(color2)}`, color: src.color, color2 };
-  commitColours('holds', settings.holds.toSpliced(i + 1, 0, c));
+  commitColours('holds', [...settings.holds.slice(0, i + 1), c, ...settings.holds.slice(i + 1)]);
   return c;
 }
 
