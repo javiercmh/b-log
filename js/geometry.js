@@ -43,17 +43,6 @@ export function snapToGrid(p, cols, rows) {
   ];
 }
 
-/** Returns the item whose (x, y) is nearest to p within maxDist, or null. */
-export function nearestPoint(p, items, maxDist) {
-  let best = null;
-  let bestD2 = maxDist * maxDist;
-  for (const item of items) {
-    const d2 = (item.x - p[0]) ** 2 + (item.y - p[1]) ** 2;
-    if (d2 <= bestD2) { best = item; bestD2 = d2; }
-  }
-  return best;
-}
-
 /** The smallest grid size that still contains every wall point. */
 export function wallExtent(walls) {
   let cols = 0;
@@ -83,6 +72,78 @@ export function polylineMidpoint(points) {
     target -= lens[i];
   }
   return { x: points[0][0], y: points[0][1] };
+}
+
+// --- Positions along a wall ---
+
+export function wallLength(points) {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+  return total;
+}
+
+/** How far along the wall (from its first point) the spot nearest to p lies. */
+export function distanceAlong(points, p) {
+  let from = 0;
+  let best = { d2: Infinity, d: 0 };
+  for (let i = 1; i < points.length; i++) {
+    const hit = projectOnSegment(p, points[i - 1], points[i]);
+    const len = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+    if (hit.d2 < best.d2) best = { d2: hit.d2, d: from + Math.hypot(hit.x - points[i - 1][0], hit.y - points[i - 1][1]) };
+    from += len;
+  }
+  return best.d;
+}
+
+/** The point `d` grid units along the wall. */
+export function pointAlong(points, d) {
+  let rest = Math.max(0, d);
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (rest <= len || i === points.length - 1) {
+      const t = len ? Math.min(1, rest / len) : 0;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    rest -= len;
+  }
+  return [points[0][0], points[0][1]];
+}
+
+/**
+ * Two routes are never on top of each other, they stand side by side: moves positions along a wall
+ * of `length` at least `gap` apart, keeping their order and staying as close to where they were as
+ * possible. Returns the new positions in the input's order.
+ */
+export function spread(positions, length, gap) {
+  const g = positions.length > 1 ? Math.min(gap, length / (positions.length - 1)) : 0;
+  const order = positions.map((d, i) => [d, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const blocks = [];
+  const start = (b) => Math.max(0, Math.min(length - g * (b.n - 1), b.sum / b.n));
+  for (const [d] of order) {
+    let block = { n: 1, sum: d };
+    while (blocks.length && start(blocks.at(-1)) + g * blocks.at(-1).n > start(block)) {
+      const prev = blocks.pop();
+      // `sum` collects where the block would have to start for each member to stay put.
+      block = { n: prev.n + block.n, sum: prev.sum + block.sum - g * prev.n * block.n };
+    }
+    blocks.push(block);
+  }
+  const out = new Array(positions.length);
+  let k = 0;
+  for (const b of blocks) for (let j = 0; j < b.n; j++) out[order[k++][1]] = start(b) + g * j;
+  return out;
+}
+
+/** Groups items ({x, y}) that lie within `radius` of a group's first item. */
+export function cluster(items, radius) {
+  const groups = [];
+  for (const item of items) {
+    const near = groups.find((c) => Math.hypot(c.x - item.x, c.y - item.y) < radius);
+    if (near) near.items.push(item);
+    else groups.push({ x: item.x, y: item.y, items: [item] });
+  }
+  return groups;
 }
 
 function round2(n) {

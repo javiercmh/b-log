@@ -194,15 +194,36 @@ button { font: inherit; color: inherit; cursor: pointer; }
   justify-content: center; border: 2px solid var(--bg); font-variant-numeric: tabular-nums;
 }
 
-/* One-line tally of the shown day. */
-.day-stats { display: flex; align-items: center; gap: 14px; font-size: 0.85rem; color: var(--muted); padding: 0 4px; margin-top: -4px; }
-.day-stats b { color: var(--text); font-size: 1rem; margin-right: 2px; font-variant-numeric: tabular-nums; }
-.day-stats .sym { width: 9px; height: 9px; background: var(--muted); margin-right: 5px; }
-.day-stats .sym-tried { background: transparent; border: 1.5px dashed var(--muted); }
-.day-stats .sym-flash { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 2.5px var(--muted); }
-.day-stats .link-btn { margin-left: auto; font-size: 0.85rem; }
+/* Climb fills the screen: the map takes what the palette and the open wall leave. */
+#pane-climb.active { height: calc(100dvh - max(12px, var(--sa-top)) - var(--tabbar-h) - 20px - var(--sa-bottom)); min-height: 480px; gap: 8px; }
+#climb-main { flex: 1; min-height: 0; gap: 8px; }
+#climb-main > * { flex: 0 0 auto; }
+#climb-main > .climb-map-card { flex: 1 1 0; min-height: 0; position: relative; padding: 4px; overflow: hidden; }
+.climb-map-card .map-host { position: absolute; inset: 4px; width: auto; }
+.climb-map-card .map-svg { width: 100%; height: 100%; touch-action: none; }
+.map-fit { position: absolute; left: 10px; top: 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 11px; font-size: 0.78rem; font-weight: 650; }
 
-/* --- Map: neutral floor and walls, so colour on the map only ever means a logged boulder --- */
+/* What the map shows, with its counts. */
+.filters { display: flex; gap: 6px; align-items: center; justify-content: center; }
+.filter { border: 1.5px solid transparent; background: none; color: var(--muted); border-radius: 999px; min-height: 36px; padding: 0 10px; font-size: 0.85rem; }
+.filter b { color: var(--text); font-variant-numeric: tabular-nums; }
+.filter[aria-pressed="true"] { border-color: var(--border); background: var(--surface); }
+
+/* Route rows: the open wall's list and the sheets. */
+.wall-panel { padding: 10px 12px; gap: 4px; }
+.wall-panel .scroll { max-height: 112px; }
+.wall-panel .link-btn.reset { align-self: flex-start; }
+.scroll { overflow-y: auto; max-height: 45vh; }
+.route { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; border-top: 1px solid var(--border); padding: 7px 0; text-align: left; }
+.route-open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; }
+.route svg { flex: 0 0 auto; width: 30px; height: 30px; }
+.route-main { flex: 1; display: flex; flex-direction: column; font-weight: 650; font-size: 0.92rem; }
+.route-main small, .route-done { font-weight: 500; color: var(--muted); font-size: 0.75rem; }
+.route-btn { border: 1.5px solid var(--border); background: none; border-radius: 999px; min-height: 36px; padding: 0 11px; font-size: 0.8rem; font-weight: 650; }
+.log-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; border-top: 1px solid var(--border); }
+.log-row .segmented .seg { min-height: 32px; padding: 0 10px; font-size: 0.82rem; }
+.log-row .icon-btn { min-width: 36px; min-height: 36px; font-size: 1rem; color: var(--muted); }
+
 .map-card { padding: 8px; }
 .map-host { width: 100%; touch-action: manipulation; }
 .map-svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
@@ -228,8 +249,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pin-dot { stroke-width: calc(0.2 * var(--s, 1)); }
 .pin-tried .pin-dot { stroke-dasharray: calc(0.3 * var(--s, 1)) calc(0.18 * var(--s, 1)); }
 .pin-halo { fill: none; stroke-width: calc(0.14 * var(--s, 1)); }
-.pin-preview { animation: pulse 1s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: 0.35; } }
 
 /* Map legend (floor zones + walls) */
 .map-legend { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
@@ -279,6 +298,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sheet-body { display: flex; flex-direction: column; gap: 14px; }
 .sheet h2 { font-size: 1.2rem; line-height: 1.2; }
 #sheet-title:focus { outline: none; }
+/* Placing a pin keeps the map above the sheet usable, so the dialog is not modal. */
+.sheet.placing { position: fixed; inset: auto 0 0 0; margin: 0 auto; z-index: 15; }
+.sheet.placing .sheet-body { gap: 10px; }
 .sheet .icon-btn:focus:not(:focus-visible) { outline: none; }
 .sheet-kicker { display: block; font-size: 0.75rem; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
 .sheet-label { font-size: 0.8rem; font-weight: 650; color: var(--muted); }
@@ -291,6 +313,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .result > span:last-child { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
 .result small { display: block; font-size: 0.72rem; font-weight: 500; color: var(--muted); }
 .result:active { transform: scale(0.97); }
+.results.compact .result { flex-direction: row; min-height: 52px; padding: 6px; }
+.results.compact .result-pin svg { width: 30px; height: 30px; }
+.dots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; justify-items: center; }
+.dot-btn { width: 30px; height: 30px; border-radius: 50%; border: none; box-shadow: inset 0 0 0 1.5px var(--swatch-ring); }
+.dot-btn[aria-checked="true"] { outline: 3px solid var(--text); outline-offset: 2px; }
 .result[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .result-pin svg { display: block; width: 46px; height: 46px; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3)); }
 
@@ -452,3 +479,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tab.active { color: var(--text); }
 .tab.active .tab-ico { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .tab.has-dot::after { content: ''; position: absolute; top: 9px; left: calc(50% + 14px); width: 9px; height: 9px; border-radius: 50%; background: var(--danger); border: 2px solid var(--surface); }
+
+/* Zoomable Climb map: a number stands for routes too close to show apart. */
+.pin-count-bg { fill: var(--text); stroke: var(--surface-solid); }
+.pin-count { fill: var(--surface-solid); font-weight: 800; }
+.pin-today { fill: var(--text); stroke: var(--surface-solid); }
+.pin-aim { fill: none; stroke: var(--accent); }
+.map-walls .wall.open { stroke: var(--accent); }
+.wall-badge-bg.strong { fill: var(--text); }
+.wall-badge-text.strong { fill: var(--surface-solid); }

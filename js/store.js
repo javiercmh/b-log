@@ -3,7 +3,7 @@
 // and only then publishes it, so a failed write leaves both the file and memory unchanged.
 
 import * as bridge from './bridge.js';
-import { RESULTS, localIso } from './stats.js';
+import { RESULTS, localIso, routeKey } from './stats.js';
 
 export const FILES = {
   gym: 'data/gym.json',
@@ -109,7 +109,9 @@ export function validSend(s) {
   return s && typeof s.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date)
     && typeof s.gradeId === 'string' && typeof s.wallId === 'string'
     && isNum(s.x) && isNum(s.y) && RESULTS.includes(s.result)
-    && (s.holdId === undefined || s.holdId === null || typeof s.holdId === 'string');
+    && (s.holdId === undefined || s.holdId === null || typeof s.holdId === 'string')
+    && (s.routeId === undefined || typeof s.routeId === 'string')
+    && (s.goneOn === undefined || /^\d{4}-\d{2}-\d{2}$/.test(s.goneOn));
 }
 
 export function load() {
@@ -197,14 +199,37 @@ export function setTheme(theme) {
 
 // --- Sends ---
 
-export function addSend({ date, gradeId, holdId = null, wallId, x, y, result }) {
-  const send = { id: uid('s'), date, gradeId, holdId, wallId, x, y, result, createdAt: Date.now() };
+/** `routeId` logs another day on a route that is already on the wall. */
+export function addSend({ date, gradeId, holdId = null, wallId, x, y, result, routeId }) {
+  const send = { id: uid('s'), date, gradeId, holdId, wallId, x, y, result, createdAt: Date.now(), ...(routeId ? { routeId } : {}) };
   commitSends([...sends, send]);
   return send;
 }
 
 export function updateSend(id, patch) {
   commitSends(sends.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+}
+
+/**
+ * Applies `patch` to every send of the given routes in one write (colour, position, gone).
+ * Returns a function that puts the changed fields back.
+ */
+export function updateRoutes(keys, patch) {
+  const wanted = new Set(keys);
+  const before = new Map();
+  commitSends(sends.map((s) => {
+    if (!wanted.has(routeKey(s))) return s;
+    before.set(s.id, Object.fromEntries(Object.keys(patch).map((k) => [k, s[k]])));
+    return { ...s, ...patch };
+  }));
+  return () => commitSends(sends.map((s) => (before.has(s.id) ? { ...s, ...before.get(s.id) } : s)));
+}
+
+/** Deletes a route with its whole history (a mistake, not a reset). Returns an Undo function. */
+export function removeRoute(key) {
+  const removed = sends.filter((s) => routeKey(s) === key);
+  commitSends(sends.filter((s) => routeKey(s) !== key));
+  return () => commitSends([...sends, ...removed]);
 }
 
 /** Removes a send and returns it with its index so it can be restored by Undo. */

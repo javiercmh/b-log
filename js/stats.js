@@ -2,9 +2,52 @@
 
 export const RESULTS = ['flash', 'sent', 'tried'];
 
-/** A top is a completed boulder: flashed or sent. */
+/** A top is a completed boulder: flashed or sent. Every time counts, repeats of a route too. */
 export function isTop(send) {
   return send.result === 'flash' || send.result === 'sent';
+}
+
+// --- Routes: one boulder on the wall, with a send for each time it was logged ---
+
+/** Sends of one route share this key. A route's first send has no `routeId`. */
+export const routeKey = (send) => send.routeId || send.id;
+
+const byTime = (a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0);
+
+/** Ids of the send that first topped each route. Pass all sends: a repeat may fall in a later range. */
+export function firstTopIds(sends) {
+  const first = new Map();
+  for (const s of sends.filter(isTop).sort(byTime)) {
+    if (!first.has(routeKey(s))) first.set(routeKey(s), s.id);
+  }
+  return new Set(first.values());
+}
+
+/**
+ * The routes on the wall on `day`: first logged by then and not yet marked gone. A past day also
+ * keeps whatever was logged that day. Each is { key, logs, last, best, onDay }, `logs` oldest first
+ * and only up to `day`.
+ */
+export function routesOn(sends, day, today) {
+  const groups = new Map();
+  for (const s of sends) {
+    if (s.date > day) continue;
+    const key = routeKey(s);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  }
+  const out = [];
+  for (const [key, list] of groups) {
+    const logs = list.sort(byTime);
+    const last = logs.at(-1);
+    const onDay = logs.some((s) => s.date === day);
+    const gone = logs.some((s) => s.goneOn && s.goneOn <= day);
+    if (gone && !(onDay && day < today)) continue;
+    const best = logs.some((s) => s.result === 'flash') ? 'flash'
+      : logs.some((s) => s.result === 'sent') ? 'sent' : 'tried';
+    out.push({ key, logs, last, best, onDay });
+  }
+  return out;
 }
 
 /**
@@ -79,8 +122,11 @@ export function topBuckets(sends, period, count, today) {
   return buckets;
 }
 
-/** Headline numbers over a set of sends. `grades` is ordered easiest → hardest. */
-export function summary(sends, grades) {
+/**
+ * Headline numbers over a set of sends. `grades` is ordered easiest → hardest. The flash rate is
+ * `flashes` of `firstTops`, so repeats don't lower it; `firsts` comes from all sends.
+ */
+export function summary(sends, grades, firsts = firstTopIds(sends)) {
   const tops = sends.filter(isTop);
   const days = new Set(sends.map((s) => s.date));
   const rank = new Map(grades.map((g, i) => [g.id, i]));
@@ -92,7 +138,8 @@ export function summary(sends, grades) {
   return {
     sessions: days.size,
     tops: tops.length,
-    flashes: tops.filter((s) => s.result === 'flash').length,
+    firstTops: tops.filter((s) => firsts.has(s.id)).length,
+    flashes: tops.filter((s) => s.result === 'flash' && firsts.has(s.id)).length,
     hardest: hardest === null ? null : grades[hardest]
   };
 }

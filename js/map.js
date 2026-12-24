@@ -4,11 +4,14 @@
 // The floor and walls are neutral on purpose: colour on the map only ever means a logged boulder
 // (ring = difficulty, centre = holds), so a red pin never disappears against a red wall.
 
-import { polylineMidpoint } from './geometry.js';
+import { polylineMidpoint, cluster } from './geometry.js';
 import { h } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const PAD = 0.6;
+const CLUSTER_PX = 24;   // pins closer than this on screen show as one number
+const DOTS_PX = 9;       // below this many pixels per grid unit, routes are plain dots
+const MIN_VIEW = 4;      // grid units across at full zoom: enough to split routes standing side by side
 export const PIN_R = 0.5;
 export const mapScale = (cols) => Math.max(1, cols / 13);
 
@@ -26,100 +29,280 @@ function polyCenter(points) {
 }
 
 /**
- * Creates a map inside `host`. `onTap([x, y])` receives grid coordinates (unsnapped).
+ * Creates a map inside `host`. Without `handlers` it is a static picture of the whole gym. With them
+ * it pans and zooms: onTap([x, y], badgeWallId), grab([x, y]) → true to drag something instead of
+ * the map, and drag([x, y]). Points are in grid units.
  */
-export function createMap(host, onTap) {
+export function createMap(host, handlers = null) {
   const svg = el('svg', { class: 'map-svg', role: 'img' });
   host.replaceChildren(svg);
-  if (onTap) {
-    // Use `click`, not pointerup: the browser only fires it for a real tap (not a scroll), and
-    // opening the sheet on pointerup lets the trailing click land on the new dialog's backdrop
-    // and close it again.
-    svg.addEventListener('click', (e) => {
-      const ctm = svg.getScreenCTM();
-      if (!ctm) return;
-      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-      onTap([pt.x, pt.y]);
+
+  let data = null;          // what render() was last given
+  let view = null;          // the visible part { x, y, w } in grid units (zoomable maps only)
+  let gymKey = '';
+  let groups = [];          // drawn pins and numbers, for the hit test
+
+  const px = () => svg.clientWidth / view.w;
+  const height = () => svg.clientHeight / px();
+  const toGrid = (cx, cy) => {
+    const box = svg.getBoundingClientRect();
+    return [view.x + (cx - box.left) / px(), view.y + (cy - box.top) / px()];
+  };
+  const fitWidth = () => Math.max(data.cols + 2 * PAD, (data.rows + 2 * PAD) * svg.clientWidth / svg.clientHeight);
+  const clampZoom = (w) => Math.max(MIN_VIEW, Math.min(fitWidth() * 1.2, w));
+  // After a pan or pinch the centre stays over the gym, so the map can never be lost.
+  const clampPan = () => {
+    const h_ = height();
+    view.x = Math.max(-view.w / 2, Math.min(data.cols - view.w / 2, view.x));
+    view.y = Math.max(-h_ / 2, Math.min(data.rows - h_ / 2, view.y));
+  };
+
+  function draw() {
+    if (!data) return;
+    let scale = mapScale(data.cols);
+    let unit = null;        // screen pixels per grid unit
+    if (handlers) {
+      if (!svg.clientWidth || !svg.clientHeight) return;   // hidden pane
+      if (!view) {
+        // Full width, centred on where the last boulder was logged (else the middle of the gym).
+        view = { w: data.cols + 2 * PAD, x: -PAD, y: 0 };
+        const [, hy] = data.home || [data.cols / 2, data.rows / 2];
+        view.y = hy - height() / 2;
+        view.y = Math.max(-PAD, Math.min(data.rows + PAD - height(), view.y));
+        if (height() > data.rows + 2 * PAD) view.y = data.rows / 2 - height() / 2;
+      }
+      unit = px();
+      scale = Math.max(0.45, 13 / unit);
+      svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${height()}`);
+    } else {
+      const pad = PAD * scale;
+      svg.setAttribute('viewBox', `${-pad} ${-pad} ${data.cols + 2 * pad} ${data.rows + 2 * pad}`);
+    }
+    drawGym(svg, data, scale, unit);
+    groups = unit ? drawPins(svg, data, unit) : [];
+  }
+
+  if (handlers) {
+    const pointers = new Map();
+    let start = null;
+    let moved = false;
+    let grabbed = false;
+    let pinch = null;
+
+    svg.addEventListener('pointerdown', (e) => {
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      pinch = null;
+      if (pointers.size > 1) return;
+      start = [e.clientX, e.clientY];
+      moved = false;
+      grabbed = Boolean(handlers.grab(toGrid(e.clientX, e.clientY)));
     });
+    svg.addEventListener('pointermove', (e) => {
+      const old = pointers.get(e.pointerId);
+      if (!old || !view) return;
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        moved = true;
+        svg.setPointerCapture(e.pointerId);
+        if (pinch) {
+          // The point between the fingers stays between the fingers.
+          const held = toGrid(...pinch.mid);
+          view.w = clampZoom(view.w * pinch.dist / dist);
+          const now = toGrid(...mid);
+          view.x += held[0] - now[0];
+          view.y += held[1] - now[1];
+          clampPan();
+          draw();
+        }
+        pinch = { mid, dist };
+        return;
+      }
+      if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) moved = true;
+      if (!moved) return;
+      // Capture: redrawing removes the element the finger started on.
+      svg.setPointerCapture(e.pointerId);
+      if (grabbed) { handlers.drag(toGrid(e.clientX, e.clientY)); return; }
+      view.x -= (e.clientX - old[0]) / px();
+      view.y -= (e.clientY - old[1]) / px();
+      clampPan();
+      draw();
+    });
+    const release = (e) => { pointers.delete(e.pointerId); pinch = null; };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const held = toGrid(e.clientX, e.clientY);
+      view.w = clampZoom(view.w * (e.deltaY > 0 ? 1.15 : 0.87));
+      const now = toGrid(e.clientX, e.clientY);
+      view.x += held[0] - now[0];
+      view.y += held[1] - now[1];
+      clampPan();
+      draw();
+    }, { passive: false });
+    // Use `click`, not pointerup: the browser only fires it for a real tap, and opening the sheet on
+    // pointerup lets the trailing click land on the new dialog's backdrop and close it again.
+    svg.addEventListener('click', (e) => {
+      if (moved || !view) return;
+      handlers.onTap(toGrid(e.clientX, e.clientY), e.target.closest('[data-wall]')?.dataset.wall || null);
+    });
+    new ResizeObserver(() => draw()).observe(svg);
   }
 
   return {
     svg,
     /**
-     * view = { cols, rows, outline: [[x,y]...] | null, zones: [...] | null, walls,
-     *          pins: [{x, y, ring, fill, result}], preview: {x, y, ring, fill} | null, label }
+     * data = { cols, rows, outline, zones, walls, label, home: [x, y] | null, openWall: id | null,
+     *          newWalls: Set of ids, pins: [{x, y, ring, fill, result, today, small, item}],
+     *          aim: {x, y, ring, fill} | null }
      */
-    render(view) {
-      const { cols, rows } = view;
-      const s = mapScale(cols);
-      const pad = PAD * s;
-      svg.style.setProperty('--s', s);
-      svg.setAttribute('viewBox', `${-pad} ${-pad} ${cols + 2 * pad} ${rows + 2 * pad}`);
-      svg.setAttribute('aria-label', view.label || 'Gym map');
-      svg.replaceChildren();
-
-      el('rect', { class: 'map-floor', x: 0, y: 0, width: cols, height: rows, rx: 0.35 * s }, svg);
-
-      if (view.outline && view.outline.length >= 3) {
-        el('polygon', { class: 'map-outline', points: view.outline.map((p) => p.join(',')).join(' ') }, svg);
-      }
-
-      // Floor zones (mats, walkways, 2F decks, named areas like Bistro/Yoga/Entrance)
-      const zones = view.zones || [];
-      if (zones.length) {
-        const zg = el('g', { class: 'map-zones' }, svg);
-        for (const z of zones) {
-          el('polygon', { class: `zone zone-${z.kind}`, points: z.points.map((p) => p.join(',')).join(' ') }, zg);
-        }
-      }
-
-      // A light grid for orientation: every 5 units (10 on wide gyms).
-      const grid = el('g', { class: 'map-grid' }, svg);
-      const major = cols > 16 ? 10 : 5;
-      for (let x = 0; x <= cols; x += major) el('line', { class: 'grid-major', x1: x, y1: 0, x2: x, y2: rows }, grid);
-      for (let y = 0; y <= rows; y += major) el('line', { class: 'grid-major', x1: 0, y1: y, x2: cols, y2: y }, grid);
-
-      if (zones.length) {
-        const zlg = el('g', { class: 'map-zone-labels' }, svg);
-        for (const z of zones) drawZoneLabel(zlg, z, s);
-      }
-
-      const wallsG = el('g', { class: 'map-walls' }, svg);
-      for (const w of view.walls) {
-        if (w.points.length === 1) {
-          el('circle', { class: 'wall-dot', cx: w.points[0][0], cy: w.points[0][1], r: 0.22 * s }, wallsG);
-        } else {
-          el('polyline', { class: 'wall', points: w.points.map((p) => p.join(',')).join(' ') }, wallsG);
-        }
-      }
-
-      // Wall code / name pill badges
-      const labels = el('g', { class: 'map-labels' }, svg);
-      for (const w of view.walls) {
-        const tag = w.code || w.name;
-        if (!tag) continue;
-        const pos = w.labelPos || (() => {
-          const m = polylineMidpoint(w.points);
-          return [m.x, m.y - 0.55 * s];
-        })();
-        const text = tag.length > 10 ? `${tag.slice(0, 9)}…` : tag;
-        const k = 0.78 * s;
-        const pillW = Math.max(1.8 * k, text.length * 0.42 * k + 0.7 * k);
-        const pillH = 1.05 * k;
-        el('rect', {
-          class: 'wall-badge-bg', x: pos[0] - pillW / 2, y: pos[1] - pillH / 2,
-          width: pillW, height: pillH, rx: pillH / 2
-        }, labels);
-        const t = el('text', { class: 'wall-badge-text', x: pos[0], y: pos[1] + 0.24 * k, 'text-anchor': 'middle' }, labels);
-        t.textContent = text;
-      }
-
-      // Boulder pins on top of everything
-      const pins = el('g', { class: 'map-pins' }, svg);
-      for (const pin of view.pins) drawPin(pins, pin, s);
-      if (view.preview) drawPin(pins, { ...view.preview, result: 'preview' }, s);
+    render(next) {
+      const key = `${next.cols}×${next.rows} ${next.gymName || ''}`;
+      if (key !== gymKey) { gymKey = key; view = null; }
+      data = next;
+      svg.setAttribute('aria-label', next.label || 'Gym map');
+      draw();
+    },
+    /** Screen pixels per grid unit. */
+    pixels: () => (view ? px() : 1),
+    /** Pins and numbers within `radius` pixels of a point, nearest first, as { items, px }. */
+    hits(p, radius) {
+      return groups.map((g) => ({ items: g.items.map((i) => i.item), px: Math.hypot(g.x - p[0], g.y - p[1]) * px() }))
+        .filter((g) => g.px < radius)
+        .sort((a, b) => a.px - b.px);
+    },
+    getView: () => view && { ...view },
+    setView(v) { if (v) { view = { ...v }; draw(); } },
+    fit() {
+      if (!view) return;
+      view.w = fitWidth();
+      view.x = data.cols / 2 - view.w / 2;
+      view.y = data.rows / 2 - height() / 2;
+      draw();
+    },
+    /** Zooms onto a wall. */
+    focus(points) {
+      if (!view) return;
+      const xs = points.map((p) => p[0]);
+      const ys = points.map((p) => p[1]);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      view.w = Math.max(7, x1 - x0 + 4, (y1 - y0 + 3) * svg.clientWidth / svg.clientHeight);
+      view.x = (x0 + x1) / 2 - view.w / 2;
+      view.y = (y0 + y1) / 2 - height() / 2;
+      draw();
+    },
+    /** Zooms in on a point and puts it in the middle of the map above screen row `bottom`. */
+    aim([x, y], bottom) {
+      if (!view) return;
+      view.w = Math.min(view.w, 11);
+      const free = Math.max(80, Math.min(svg.clientHeight, bottom - svg.getBoundingClientRect().top));
+      view.x = x - view.w / 2;
+      view.y = y - free / 2 / px();
+      draw();
     }
   };
+}
+
+/** Floor, zones, walls and wall labels. `unit` (pixels per grid unit) is set on zoomable maps. */
+function drawGym(svg, view, s, unit) {
+  const { cols, rows } = view;
+  svg.style.setProperty('--s', s);
+  svg.replaceChildren();
+
+  el('rect', { class: 'map-floor', x: 0, y: 0, width: cols, height: rows, rx: 0.35 * s }, svg);
+
+  if (view.outline && view.outline.length >= 3) {
+    el('polygon', { class: 'map-outline', points: view.outline.map((p) => p.join(',')).join(' ') }, svg);
+  }
+
+  // Floor zones (mats, walkways, 2F decks, named areas like Bistro/Yoga/Entrance)
+  const zones = view.zones || [];
+  if (zones.length) {
+    const zg = el('g', { class: 'map-zones' }, svg);
+    for (const z of zones) {
+      el('polygon', { class: `zone zone-${z.kind}`, points: z.points.map((p) => p.join(',')).join(' ') }, zg);
+    }
+  }
+
+  // A light grid for orientation: every 5 units (10 on wide gyms).
+  const grid = el('g', { class: 'map-grid' }, svg);
+  const major = cols > 16 ? 10 : 5;
+  for (let x = 0; x <= cols; x += major) el('line', { class: 'grid-major', x1: x, y1: 0, x2: x, y2: rows }, grid);
+  for (let y = 0; y <= rows; y += major) el('line', { class: 'grid-major', x1: 0, y1: y, x2: cols, y2: y }, grid);
+
+  if (zones.length) {
+    const zlg = el('g', { class: 'map-zone-labels' }, svg);
+    for (const z of zones) drawZoneLabel(zlg, z, s);
+  }
+
+  const wallsG = el('g', { class: 'map-walls' }, svg);
+  for (const w of view.walls) {
+    if (w.points.length === 1) {
+      el('circle', { class: 'wall-dot', cx: w.points[0][0], cy: w.points[0][1], r: 0.22 * s }, wallsG);
+    } else {
+      el('polyline', { class: w.id === view.openWall ? 'wall open' : 'wall', points: w.points.map((p) => p.join(',')).join(' ') }, wallsG);
+    }
+  }
+
+  // Wall code / name pill badges; on a zoomable map they keep their size on screen.
+  const labelScale = unit ? (unit < DOTS_PX ? 17 : 23) / unit : s;
+  const labels = el('g', { class: 'map-labels' }, svg);
+  labels.style.setProperty('--s', labelScale);
+  for (const w of view.walls) {
+    const tag = w.code || w.name;
+    if (!tag) continue;
+    const isNew = view.newWalls?.has(w.id);
+    const strong = isNew || w.id === view.openWall ? ' strong' : '';
+    const text = `${tag.length > 10 ? `${tag.slice(0, 9)}…` : tag}${isNew ? ' NEW' : ''}`;
+    const k = 0.78 * labelScale;
+    const pos = w.labelPos || (() => {
+      const m = polylineMidpoint(w.points);
+      return [m.x, m.y - (unit ? 1.2 * k : 0.55 * s)];
+    })();
+    const pillW = Math.max(1.8 * k, text.length * 0.42 * k + 0.7 * k);
+    const pillH = 1.05 * k;
+    const badge = el('g', { 'data-wall': w.id }, labels);
+    el('rect', {
+      class: `wall-badge-bg${strong}`, x: pos[0] - pillW / 2, y: pos[1] - pillH / 2,
+      width: pillW, height: pillH, rx: pillH / 2
+    }, badge);
+    const t = el('text', { class: `wall-badge-text${strong}`, x: pos[0], y: pos[1] + 0.24 * k, 'text-anchor': 'middle' }, badge);
+    t.textContent = text;
+  }
+}
+
+/**
+ * Route pins on a zoomable map, sized in screen pixels. Pins closer than CLUSTER_PX merge into a
+ * number; far out they are dots. Returns the groups for the hit test.
+ */
+function drawPins(svg, view, unit) {
+  const g = el('g', { class: 'map-pins' }, svg);
+  const far = unit < DOTS_PX;
+  const groups = cluster(view.pins, (far ? 1 : CLUSTER_PX) / unit);
+  for (const group of groups) {
+    if (far) {
+      for (const pin of group.items) el('circle', { cx: pin.x, cy: pin.y, r: 3.5 / unit, fill: pin.ring }, g);
+    } else if (group.items.length > 1) {
+      el('circle', { class: 'pin-count-bg', cx: group.x, cy: group.y, r: 11 / unit, 'stroke-width': 1.5 / unit }, g);
+      el('text', { class: 'pin-count', x: group.x, y: group.y + 4.3 / unit, 'text-anchor': 'middle', 'font-size': 12 / unit }, g)
+        .textContent = String(group.items.length);
+    } else {
+      const pin = group.items[0];
+      const r = (pin.small ? 6.5 : 8.5) / unit;
+      drawPin(g, pin, r / PIN_R);
+      if (pin.today) {
+        el('circle', { class: 'pin-today', cx: pin.x + r * 1.05, cy: pin.y - r * 1.05, r: r * 0.48, 'stroke-width': r * 0.2 }, g);
+      }
+    }
+  }
+  if (view.aim) {
+    el('circle', { class: 'pin-aim', cx: view.aim.x, cy: view.aim.y, r: 19 / unit, 'stroke-width': 2.5 / unit }, g);
+    drawPin(g, { ...view.aim, result: 'sent' }, 10 / unit / PIN_R);
+  }
+  return groups;
 }
 
 function drawZoneLabel(parent, z, s) {
@@ -137,6 +320,7 @@ function drawZoneLabel(parent, z, s) {
  */
 function drawPin(parent, pin, s = 1) {
   const g = el('g', { class: `pin pin-${pin.result}` }, parent);
+  g.style.setProperty('--s', s);   // stroke widths follow this pin's size
   el('circle', { class: 'pin-rim', cx: pin.x, cy: pin.y + 0.06 * s, r: (PIN_R + (pin.result === 'flash' ? 0.3 : 0.12)) * s }, g);
   if (pin.result === 'flash') {
     el('circle', { class: 'pin-halo', cx: pin.x, cy: pin.y, r: (PIN_R + 0.24) * s, stroke: pin.ring }, g);

@@ -31,7 +31,7 @@ test('topBuckets counts only tops, per grade, in the right bucket', () => {
 
 test('summary finds the hardest top by grade order, ignoring tries', () => {
   const out = summary([s('2026-11-24', 'b', 'sent'), s('2026-11-24', 'r', 'tried'), s('2026-11-20', 'y', 'flash')], grades);
-  assert.deepEqual({ ...out, hardest: out.hardest.id }, { sessions: 2, tops: 2, flashes: 1, hardest: 'b' });
+  assert.deepEqual({ ...out, hardest: out.hardest.id }, { sessions: 2, tops: 2, firstTops: 2, flashes: 1, hardest: 'b' });
   assert.equal(summary([], grades).hardest, null);
 });
 

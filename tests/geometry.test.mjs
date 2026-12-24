@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { snapToWall, snapToGrid, nearestPoint, wallExtent, polylineMidpoint } from '../js/geometry.js';
+import { snapToWall, snapToGrid, wallExtent, polylineMidpoint, wallLength, distanceAlong, pointAlong, spread, cluster } from '../js/geometry.js';
 
 const walls = [
   { id: 'a', name: 'A', points: [[0, 0], [10, 0]] },
@@ -29,14 +29,38 @@ test('snapToGrid rounds and clamps to the grid', () => {
   assert.deepEqual(snapToGrid([-1, 20], 12, 16), [0, 16]);
 });
 
-test('nearestPoint picks the closest item within range', () => {
-  const items = [{ id: 1, x: 0, y: 0 }, { id: 2, x: 1, y: 0 }];
-  assert.equal(nearestPoint([0.8, 0], items, 0.5).id, 2);
-  assert.equal(nearestPoint([5, 5], items, 0.5), null);
-});
-
 test('wallExtent and midpoint', () => {
   assert.deepEqual(wallExtent(walls), { cols: 10, rows: 10 });
   assert.deepEqual(polylineMidpoint([[0, 0], [4, 0], [4, 4]]), { x: 4, y: 0 });
   assert.deepEqual(polylineMidpoint([[2, 3]]), { x: 2, y: 3 });
+});
+
+test('distance along a wall and back again', () => {
+  const bent = [[0, 0], [4, 0], [4, 4]];
+  assert.equal(wallLength(bent), 8);
+  assert.equal(distanceAlong(bent, [4.2, 1]), 5);
+  assert.deepEqual(pointAlong(bent, 5), [4, 1]);
+  assert.deepEqual(pointAlong(bent, 99), [4, 4]);
+  assert.deepEqual(pointAlong([[2, 3]], 1), [2, 3]);
+  assert.equal(wallLength([[2, 3]]), 0);
+});
+
+test('spread keeps routes side by side, in order and on the wall', () => {
+  assert.deepEqual(spread([1, 5], 10, 0.5), [1, 5]);
+  assert.deepEqual(spread([5, 5], 10, 0.5), [4.75, 5.25]);
+  assert.deepEqual(spread([0, 0, 0], 10, 0.5), [0, 0.5, 1]);
+  assert.deepEqual(spread([10, 10], 10, 0.5), [9.5, 10]);
+  // Input order is kept in the result; equal spots are ordered by it.
+  assert.deepEqual(spread([3, 1, 3], 10, 1), [2.5, 1, 3.5]);
+  // Pushed neighbours merge into one row that stays on the wall.
+  const row = spread([4, 4, 4.6], 10, 0.5);
+  assert.ok(row[1] - row[0] >= 0.499 && row[2] - row[1] >= 0.499);
+  // A full wall shares the space evenly; a one-point wall has none.
+  assert.deepEqual(spread([0, 0, 0], 0.5, 0.5), [0, 0.25, 0.5]);
+  assert.deepEqual(spread([0, 0], 0, 0.5), [0, 0]);
+});
+
+test('cluster groups what is closer than the radius', () => {
+  const groups = cluster([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 5, y: 0 }], 2);
+  assert.deepEqual(groups.map((g) => g.items.length), [2, 1]);
 });

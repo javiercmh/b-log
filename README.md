@@ -4,8 +4,9 @@ A boulder logbook for [App²](https://github.com/javiercmh/appapp). Draw your gy
 grades, and tap the wall where you just climbed to log it as a flash, a send or a try, with the
 colour of its holds so you know which route it was.
 
-- **Climb**: pick a colour once, then tap a wall for each boulder. The map shows today's climbs;
-  switch days to review or edit older ones. A summary counts flashes, sends and tries per colour.
+- **Climb**: the routes you logged stay on the map until their wall is reset. Tap a wall to add one,
+  tap a route to log it again. Pinch to zoom, or tap a wall's label to open it. Switch days to see
+  what was up then; **Details** counts flashes, sends and tries per colour.
 - **Progress**: tops per week or month as a stacked chart by colour, sessions, flashes and your
   hardest colour.
 - **Setup**: add your gym from the built-in list (RockTown Kaiserslautern so far) or upload, save and share gym layout files. A fresh install opens here.

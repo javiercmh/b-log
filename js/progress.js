@@ -3,7 +3,7 @@
 // legend, per-bar details and the table view always carry the grade names as well.
 
 import * as store from './store.js';
-import { topBuckets, summary, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart } from './stats.js';
+import { topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart } from './stats.js';
 import { $, h } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -70,7 +70,8 @@ export function render() {
   $('tiles-caption').textContent = period === 'month'
     ? 'Last 12 months, compared with the 12 before'
     : 'Last 12 weeks, compared with the 12 before';
-  renderTiles(summary(inRange, grades), summary(before, grades));
+  const firsts = firstTopIds(store.sends);
+  renderTiles(summary(inRange, grades, firsts), summary(before, grades, firsts));
   renderGradeBars(inRange, grades);
   renderChart(buckets, grades);
   renderLegend(buckets, grades);
@@ -91,8 +92,8 @@ function renderTiles(now, before) {
   $('tiles').replaceChildren(
     tile('Sessions', String(now.sessions), delta(now.sessions, before.sessions)),
     tile('Tops', String(now.tops), delta(now.tops, before.tops)),
-    tile('Flash rate', now.tops ? `${Math.round((100 * now.flashes) / now.tops)}%` : '—',
-      h('span', { class: 'delta', text: `${now.flashes} flash${now.flashes === 1 ? '' : 'es'}` })),
+    tile('Flash rate', now.firstTops ? `${Math.round((100 * now.flashes) / now.firstTops)}%` : '—',
+      h('span', { class: 'delta', text: `${now.flashes} of ${now.firstTops} first top${now.firstTops === 1 ? '' : 's'}` })),
     tile('Hardest top', hard ? hard.name : '—', wasHard,
       hard ? h('span', { class: 'gpill', style: `background:${hard.color}` }) : null, true));
 }

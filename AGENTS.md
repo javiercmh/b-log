@@ -14,43 +14,52 @@ over weeks and months.
 
 - **Start tab**: Climb once a gym is loaded; a fresh install (no walls and no outline,
   `store.hasGym()` false) opens on **Setup**, where the gym is added.
-- **Climb** (default tab once a gym is loaded)
-  - A palette of the gym's colours (dot + name) sits above the map. Each colour carries a badge
-    with the number of tops of that colour on the shown day. The selected colour is remembered
-    (`data/settings.json`) and stays selected until changed, so logging a run of reds is one
-    tap per boulder plus the outcome. Under the palette, one line counts the day's tops, flashes
-    and tries, with **Details** scrolling to the summary.
-  - Tapping near a wall (within `SNAP_DIST` grid units) snaps the tap onto the wall and opens a
-    bottom sheet titled with the wall's name. It shows the **difficulty** (pre-selected from the
-    palette; changing it here applies to this boulder only), the **hold colour** (named swatches,
-    optional, nothing pre-selected because it changes every route; tapping the chosen one again
-    clears it) and **Flash / Sent / Tried**. Each outcome button previews the exact pin it will
-    drop. Choosing an outcome saves immediately and shows an Undo toast. A tap far from every wall
-    only shows a hint.
-  - The map shows **only the selected day's** sends. It opens on today, and a new day starts
-    empty. `‹ ›` and the date picker change the day (never into the future); logging and
-    editing apply to the day that is shown. Reopening the app on a later day rolls over to the
-    new today if the user was on today.
-  - Tapping an existing pin opens the same sheet in edit mode: change difficulty colour, hold
-    colour and outcome, then **Save**, or **Delete** (with Undo).
+- **Climb** (default tab once a gym is loaded) fills the screen: day switcher, colour palette,
+  filters and the map, which takes the remaining height.
+  - A **route** is one boulder on a wall. It **stays on the map** from the day it was first logged
+    until it is marked gone, and collects an entry (flash, sent or tried) each time it is logged.
+    **Flash is only the first time.** Every send is a top, also on the same day (*✓ Again* /
+    *Sent again*). A send after a try on the same day turns that entry into the top.
+  - The palette shows each colour with the number of tops of it logged on the
+    shown day. The selected colour is remembered (`data/settings.json`) and preselects the
+    difficulty of a new route.
+  - **Filters** with counts: *today* (or *that day*), *logged* (default) and *open* (tried, never
+    topped), plus **Details** for the day summary sheet (flash / sent / tried per colour and total
+    tops).
+  - **Map**: pan, pinch or wheel to zoom; **Whole gym** fits everything. Pins keep their size on
+    screen. Pins closer than 24 px merge into a **number**; very far out they are plain dots.
+  - **Side by side**: two routes are never on top of each other. On screen, routes on one wall are
+    spread along it at least 0.5 grid units apart (`spread()` in `geometry.js`), never away from
+    the wall, so zooming in always splits a number. Saved `x`/`y` are not changed by this.
   - Pins: centre = hold colour (empty if none recorded), ring = difficulty colour. Solid ring =
-    sent, extra outer halo = flash, dashed ring = tried. A light rim keeps pins readable.
+    sent, extra outer halo = flash, dashed ring = tried. A small dot marks a route logged on the
+    shown day; routes topped earlier are drawn smaller.
+  - **Tapping**: near a pin opens its route; near a number or several pins lists the routes there
+    with **Sent / Tried** and **+ New route here**; on empty wall starts a new route; far from any
+    wall only shows a hint. A **wall label** zooms onto that wall and lists its routes; the palette
+    and filters make room while it is open.
+  - **New route**: the map zooms onto the spot above a sheet that does not block it. Drag the pin or
+    tap a wall to place it, choose difficulty, optional hold colour (tap again to clear) and
+    **Flash / Sent / Tried**, which saves and shows an Undo toast.
+  - **Route sheet**: its history, **Sent it / Sent again** and **Tried** for the shown day, **Edit**
+    (difficulty, holds, each day's outcome, delete an entry or the whole route), **Move pin**,
+    **+ New here** and **Gone** (today only; history is kept).
+  - **Wall reset** (today only, from the open wall): its routes are preselected as gone, except those logged today; untick
+    any that stayed up. History is kept and Undo is offered. A wall whose logged routes are all gone
+    shows **NEW** on its label.
+  - `‹ ›` and the date picker change the day (never into the future) and show the routes that were
+    on the wall then, including whatever was logged that day. Logging applies to the shown day.
+    Reopening the app on a later day rolls over to the new today if the user was on today.
   - The floor, zones and walls are drawn **neutral** (grey walls, outlined code pills): colour on
     the map only ever means a logged boulder, so a red pin never disappears on a red wall. Wall
     `color` values in layout files are kept but not drawn. Zones differ by tone and border only:
     mats darker solid, walking plain floor, areas outlined boxes with their label, 2nd floor the
-    only dashed outline (zone `color` values are not drawn either).
-  - A pin is drawn snapped onto its wall's **current** shape (a reshaped wall in a new layout
-    revision); the send's saved `x`/`y` never change.
-  - A summary below the map lists, per colour in grade order, the counts of flash / sent / tried
-    for the shown day, plus total tops.
-  - The map uses the full width; a long hall makes it taller than the screen and the page scrolls,
-    while the colour palette stays pinned at the top. Lay a long gym out upright (long side
-    vertical) so pins stay a usable size.
+    only dashed outline (zone `color` values are not drawn either). The open wall uses the accent.
+  - A pin is drawn on its wall's **current** shape (a reshaped wall in a new layout revision).
 - **Progress**: Weeks (last 12, Monday start) or Months (last 12). Tiles compare the range with
   the 12 periods before it: sessions (days with any logged boulder) and tops with a ▲/▼ change,
-  flash rate (flashes ÷ tops, with the flash count), and hardest colour topped (by grade order,
-  with the previous range's when it differs). A stacked bar chart of tops per period, coloured by
+  flash rate (flashes ÷ first-time tops, i.e. the first top of each route, with both counts),
+  and hardest colour topped (by grade order, with the previous range's when it differs). A stacked bar chart of tops per period, coloured by
   grade, with whole-number axis ticks, a legend, tap-for-details and a table view. **Tops by
   colour**: one bar per colour (hardest first), bar length = tops, solid part = flashes.
 - **Setup** is a list of rows that open sub-pages (‹ Setup goes back; the Setup tab always opens
@@ -98,10 +107,11 @@ over weeks and months.
     installs through a revision bump.
   - Built-in gyms so far: **RockTown Kaiserslautern** (`id: rocktown`, formerly "Rocktown").
 
-Terminology: a **top** is a boulder completed (`flash` or `sent`); `tried` is an attempt
-without a top. Tries count towards sessions but not tops.
+Terminology: a **route** is a boulder on the wall; a **send** is one stored entry on it. A **top**
+is a completed climb (`flash` or `sent`); **every one counts**, repeats of a route too. `tried` is
+an attempt without a top. Tries count towards sessions but not tops.
 
-**Wall history**: the Climb map for a day shows the walls that stood on that day
+**Wall history** (walls, not routes): the Climb map for a day shows the walls that stood on that day
 (`addedOn` ≤ day < `removedOn`, both optional) plus any wall with a boulder logged that day, and
 widens the grid if an older layout reaches past the current one. `addedOn` is only set once the
 gym has retired walls, so a first setup can still log earlier days.
@@ -122,13 +132,13 @@ Pure logic lives in `geometry.js` and `stats.js` so it can be unit tested in Nod
 | `index.html` | Shell: three panes (`#pane-climb`, `#pane-progress`, `#pane-setup` with `#setup-home` list and `#setup-page` sub-pages), the log/edit `<dialog id="sheet">`, the add-a-gym `<dialog id="gym-sheet">`, toast, tab bar (inline SVG icons). |
 | `css/style.css` | Light/dark tokens (`prefers-color-scheme`, overridden by `:root[data-theme]`), `--sa-*` safe-area tokens, map, sheet, setup, chart styles. |
 | `js/app.js` | Entry point: loads the store, applies the theme, shows the damaged-file banner, tab switching, day rollover on `visibilitychange`. |
-| `js/climb.js` | Climb screen: day switcher, palette with counts, day tally, tap handling (pin hit test → edit, wall snap → log), sheet with pin-preview outcomes, day summary. |
+| `js/climb.js` | Climb screen: day switcher, palette, filters, open wall, tap handling, route and crowd sheets, placing and moving pins, wall reset, day summary. |
 | `js/setup.js` | Setup screen: "Add your gym" card and picker sheet when no gym is loaded, row list and sub-pages, layout load/upload/save/share and updates, drag-to-reorder colour lists, app settings. |
 | `js/backup.js` | The app's own Backup & restore dialog over the host's file pickers, copied from the starter template. |
 | `js/progress.js` | Progress screen: comparison tiles, SVG stacked bar chart, legend, details, table, tops by colour. |
-| `js/map.js` | SVG renderer in grid units (`viewBox`), tap → grid coordinates, pin icon for the sheet, static gym thumbnail (`mapThumb`). Receives data; never reads the store. |
-| `js/geometry.js` | Pure: snap to wall/grid, nearest pin, polyline midpoint, wall extent. |
-| `js/stats.js` | Pure: per-grade counts, week/month buckets, summary, chart axis scale, local date helpers. |
+| `js/map.js` | SVG renderer in grid units (`viewBox`): static map (Setup) or zoomable map with pan, pinch, number clusters and hit test (Climb); pin icon, static gym thumbnail (`mapThumb`). Receives data; never reads the store. |
+| `js/geometry.js` | Pure: snap to wall/grid, distance along a wall, side-by-side spread, clustering, polyline midpoint, wall extent. |
+| `js/stats.js` | Pure: routes on the wall for a day, per-grade counts, week/month buckets, summary, chart axis scale, local date helpers. |
 | `js/dom.js` | `$`, `h()` element builder (text via `textContent`), toast, `attempt()` error wrapper, named swatch, `applyTheme()`. |
 | `js/gyms.js` | Built-in gym layouts (plain layout-file objects with `id` and `revision`) listed in Setup. |
 | `js/store.js` | Loads/validates/saves `data/*.json`. The only module that calls `bridge.js`. |
@@ -176,10 +186,15 @@ never reused; names can change freely.
 ### `data/sends.json`
 ```json
 [{ "id": "s_…", "date": "2026-11-24", "gradeId": "g_red", "holdId": "h_blue", "wallId": "w_…",
-   "x": 3, "y": 1, "result": "flash", "createdAt": 1795551444043 }]
+   "x": 3, "y": 1, "result": "flash", "createdAt": 1795551444043,
+   "routeId": "s_…", "goneOn": "2026-12-01" }]
 ```
 `date` is the **local** day (`YYYY-MM-DD`; never `toISOString()`, which is UTC). `result` is
 `flash`, `sent` or `tried`. `holdId` is optional (`null` or absent when not recorded).
+`routeId` (optional) is the `id` of the route's first send; absent means this send is that route's
+first, so files from before 0.10 load unchanged, each send as its own route. `goneOn` (optional) is
+the day the route left the wall. A route's sends share `gradeId`, `holdId`, `wallId`, `x` and `y`:
+recolouring, moving and marking gone write all of them at once (`updateRoutes`).
 
 ### Layout file (`b-log-layout.json`, not stored in `data/`)
 ```json
@@ -209,7 +224,7 @@ real climbing data.
 
 ## 4. Development
 
-- Unit tests: `node --test tests/` (geometry, stats, and the store against an in-memory fake
+- Unit tests: `node --test tests/` (geometry, stats, routes, and the store against an in-memory fake
   bridge: persistence round trip, failed writes, damaged files, delete guards).
 - Browser preview: copy the repo to a scratch folder and run `python3 dev_server.py` there, so
   test data never lands in the repository's `data/`.

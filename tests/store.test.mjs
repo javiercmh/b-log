@@ -355,3 +355,84 @@ test('the theme setting persists and rejects unknown values', () => {
   store.load();
   assert.equal(store.settings.theme, 'system');
 });
+
+// --- Routes that stay on the wall ---
+
+const { routesOn, gradeCounts, summary, isTop, firstTopIds } = await import('../js/stats.js');
+
+function climbedRoute() {
+  const w = store.addWall('Slab', [[0, 0], [4, 0]]);
+  const base = { gradeId: 'g_red', wallId: w.id, x: 1, y: 0 };
+  const first = store.addSend({ ...base, date: '2026-11-24', result: 'tried' });
+  store.addSend({ ...base, date: '2026-11-26', result: 'sent', routeId: first.id });
+  store.addSend({ ...base, date: '2026-11-28', result: 'sent', routeId: first.id });
+  return { w, first };
+}
+
+test('a route stays on its wall across days and every top counts', () => {
+  const { first } = climbedRoute();
+  store.load();
+  const today = '2026-11-30';
+  const [route] = routesOn(store.sends, today, today);
+  assert.equal(route.key, first.id);
+  assert.equal(route.logs.length, 3);
+  assert.equal(route.best, 'sent');
+  assert.equal(route.onDay, false);
+  assert.equal(routesOn(store.sends, '2026-11-24', today)[0].best, 'tried');
+  assert.equal(routesOn(store.sends, '2026-11-23', today).length, 0);
+
+  assert.equal(gradeCounts(store.sends, store.gym.grades)[0].sent, 2);
+  const total = summary(store.sends, store.gym.grades);
+  assert.equal(total.tops, 2);
+  assert.equal(total.firstTops, 1);
+  // A range holding only the repeat has no first top, so it has no flash rate.
+  const later = store.sends.filter(isTop).slice(-1);
+  assert.equal(summary(later, store.gym.grades, firstTopIds(store.sends)).firstTops, 0);
+  assert.equal(total.sessions, 3);
+});
+
+test('sends written before routes existed are each their own route', () => {
+  files.set(store.FILES.sends, JSON.stringify([
+    { id: 's_1', date: '2026-11-20', gradeId: 'g_red', wallId: 'w', x: 1, y: 0, result: 'sent' },
+    { id: 's_2', date: '2026-11-21', gradeId: 'g_red', wallId: 'w', x: 1, y: 0, result: 'sent' }
+  ]));
+  store.load();
+  assert.equal(store.corrupt.size, 0);
+  assert.equal(routesOn(store.sends, '2026-11-30', '2026-11-30').length, 2);
+});
+
+test('gone takes a route off the wall, keeps its history and can be undone', () => {
+  const { first } = climbedRoute();
+  const today = '2026-11-30';
+  const undo = store.updateRoutes([first.id], { goneOn: today });
+  store.load();
+  assert.equal(routesOn(store.sends, today, today).length, 0);
+  assert.equal(routesOn(store.sends, '2026-11-29', today).length, 1);
+  assert.equal(store.sends.length, 3);
+  undo();
+  assert.equal(routesOn(store.sends, today, today).length, 1);
+  assert.equal(store.sends.some((s) => s.goneOn), false);
+});
+
+test('a past day keeps what was logged on it, even if the route went that day', () => {
+  const { first } = climbedRoute();
+  store.updateRoutes([first.id], { goneOn: '2026-11-28' });
+  assert.equal(routesOn(store.sends, '2026-11-28', '2026-11-30').length, 1);
+  assert.equal(routesOn(store.sends, '2026-11-29', '2026-11-30').length, 0);
+  assert.equal(routesOn(store.sends, '2026-11-28', '2026-11-28').length, 0);
+});
+
+test('moving, recolouring and deleting act on the whole route', () => {
+  const { first } = climbedRoute();
+  const undoMove = store.updateRoutes([first.id], { x: 3 });
+  assert.deepEqual(store.sends.map((s) => s.x), [3, 3, 3]);
+  undoMove();
+  assert.deepEqual(store.sends.map((s) => s.x), [1, 1, 1]);
+  // Deleting the first entry keeps the others together.
+  store.removeSend(first.id);
+  assert.equal(routesOn(store.sends, '2026-11-30', '2026-11-30').length, 1);
+  const undo = store.removeRoute(first.id);
+  assert.equal(store.sends.length, 0);
+  undo();
+  assert.equal(store.sends.length, 2);
+});

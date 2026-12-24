@@ -11,6 +11,7 @@ let current = 'climb';
 
 function show(name) {
   current = name;
+  if (name !== 'climb') climb.leave();
   for (const tab of document.querySelectorAll('.tab')) tab.classList.toggle('active', tab.dataset.pane === name);
   for (const pane of document.querySelectorAll('.pane')) pane.classList.toggle('active', pane.id === `pane-${name}`);
   if (name === 'setup') setup.openPage(null);

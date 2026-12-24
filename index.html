@@ -31,22 +31,15 @@
     </div>
 
     <div id="climb-main">
-      <!-- Each colour shows how many boulders of it were topped on the shown day. -->
+      <!-- Each colour shows how many tops of it were logged on the shown day. -->
       <div class="palette" id="palette" role="radiogroup" aria-label="Colour to log"></div>
-      <div id="day-stats" class="day-stats"></div>
-      <div class="card map-card">
+      <div id="filters" class="filters"></div>
+      <div class="card map-card climb-map-card">
         <div id="climb-map" class="map-host"></div>
-        <div id="climb-legend" class="map-legend" hidden></div>
+        <button type="button" id="map-fit" class="map-fit">Whole gym</button>
       </div>
-      <p class="muted center" id="climb-hint">Tap a wall to log a <strong id="hint-grade"></strong> boulder. Tap a pin to edit it.</p>
-
-      <div class="card" id="summary-card">
-        <div class="row-between">
-          <h2 id="summary-title">Today</h2>
-          <span class="legend-inline" aria-hidden="true"><i class="sym sym-flash"></i>flash <i class="sym sym-sent"></i>sent <i class="sym sym-tried"></i>tried</span>
-        </div>
-        <div id="summary" class="summary"></div>
-      </div>
+      <!-- One open wall: its routes and the reset button. -->
+      <div class="card wall-panel" id="wall-panel" hidden></div>
     </div>
   </section>
 
@@ -210,32 +203,9 @@
     </div>
   </dialog>
 
-  <!-- ===== Log / edit sheet ===== -->
+  <!-- ===== Climb sheet: a route, a crowd, placing a pin, a reset or the day summary ===== -->
   <dialog id="sheet" class="sheet">
-    <form method="dialog" class="sheet-body" id="sheet-form">
-      <div class="row-between">
-        <h2 id="sheet-title" tabindex="-1" autofocus></h2>
-        <button value="cancel" class="icon-btn" aria-label="Close">✕</button>
-      </div>
-      <div class="col tight">
-        <span class="sheet-label">Difficulty</span>
-        <div id="sheet-colors" class="swatch-grid" role="radiogroup" aria-label="Difficulty colour"></div>
-      </div>
-      <div class="col tight">
-        <span class="sheet-label">Holds <span class="muted">optional</span></span>
-        <div id="sheet-holds" class="swatch-grid" role="radiogroup" aria-label="Hold colour"></div>
-      </div>
-      <!-- Each button previews the pin it will drop: ring = difficulty, centre = holds. -->
-      <div class="results" id="sheet-results">
-        <button type="button" class="result" data-result="flash"><span class="result-pin"></span><span>Flash<small>first try</small></span></button>
-        <button type="button" class="result" data-result="sent"><span class="result-pin"></span><span>Sent<small>topped it</small></span></button>
-        <button type="button" class="result" data-result="tried"><span class="result-pin"></span><span>Tried<small>no top</small></span></button>
-      </div>
-      <div class="row" id="sheet-edit-actions" hidden>
-        <button type="button" id="sheet-delete" class="btn danger">Delete</button>
-        <button type="button" id="sheet-save" class="btn primary">Save</button>
-      </div>
-    </form>
+    <div class="sheet-body" id="sheet-body"></div>
   </dialog>
 
   <div id="toast" class="toast" hidden>
