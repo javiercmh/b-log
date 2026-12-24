@@ -39,16 +39,20 @@ over weeks and months.
   - Pins: centre = hold colour (split for two colours, empty if none recorded), ring = difficulty colour. Solid ring =
     sent, extra outer halo = flash, dashed ring = tried. Routes topped before the shown day are drawn
     smaller.
-  - **Tapping**: near a pin opens its route; near a number or several pins lists the routes there
-    with **Sent / Tried** and **+ New route here**; on empty wall starts a new route; far from any
-    wall only shows a hint. A **wall label** zooms onto that wall and lists its routes; the palette
-    makes room while it is open.
+  - **Tapping**: near a pin selects its route. Near a number zooms in until it splits, for a second
+    tap on the wanted pin (routes no zoom can split are listed with **Sent / Tried** and **+ New
+    route here**). On empty wall it starts a new route; far from any wall only shows a hint. A **wall
+    label** zooms onto that wall and lists its routes; the palette makes room while it is open.
+  - **Selected route** (also from the wall list): the map zooms in, the pin is highlighted and centred
+    above the route sheet, which does not block the map. **✕**, Android Back, logging, **Gone** or a
+    tap anywhere but that pin (another pin too: no switching in one tap) return to the view from
+    before the first tap, a number's included. Panning and pinching keep the selection. **Drag the
+    pin** to move the route: saved on release, with **Undo** in the sheet.
   - **New route**: the map zooms onto the spot above a sheet that does not block it. Drag the pin or
     tap a wall to place it, choose difficulty, optional hold colour (tap again to clear) and
     **Flash / Sent / Tried**, which saves and shows an Undo toast.
   - **Route sheet**: its history, **Sent it / Sent again** and **Tried** for the shown day, **Edit**
-    (difficulty, holds, each day's outcome, delete an entry or the whole route), **Move pin**,
-    **+ New here** and **Gone** (today only; history is kept).
+    (difficulty, holds, each day's outcome, delete an entry or the whole route), **+ New here** and **Gone** (today only; history is kept).
   - **Wall reset** (today only, from the open wall): its routes are preselected as gone, except those logged today; untick
     any that stayed up. History is kept and Undo is offered. A wall whose logged routes are all gone
     shows **NEW** on its label.
@@ -145,7 +149,7 @@ Pure logic lives in `geometry.js` and `stats.js` so it can be unit tested in Nod
 | `js/backup.js` | The app's own Backup & restore dialog over the host's file pickers, copied from the starter template. |
 | `js/progress.js` | Progress screen: comparison tiles, SVG stacked bar chart, legend, details, table, tops by colour. |
 | `js/map.js` | SVG renderer in grid units (`viewBox`): static map (Setup) or zoomable map with pan, pinch, number clusters and hit test (Climb); pin icon, static gym thumbnail (`mapThumb`). Receives data; never reads the store. |
-| `js/geometry.js` | Pure: snap to wall/grid, distance along a wall, side-by-side spread, clustering, polyline midpoint, wall extent. |
+| `js/geometry.js` | Pure: snap to wall/grid, distance along a wall, side-by-side spread, clustering, the zoom that splits a number, polyline midpoint, wall extent. |
 | `js/stats.js` | Pure: routes on the wall for a day, per-grade counts, week/month buckets, summary, chart axis scale, local date helpers. |
 | `js/dom.js` | `$`, `h()` element builder (text via `textContent`), toast, `attempt()` error wrapper, named swatch, `applyTheme()`. |
 | `js/gyms.js` | Built-in gym layouts (plain layout-file objects with `id` and `revision`) listed in Setup. |

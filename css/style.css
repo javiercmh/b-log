@@ -310,9 +310,11 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 .sheet-body { display: flex; flex-direction: column; gap: 14px; }
 .sheet h2 { font-size: 1.2rem; line-height: 1.2; }
 #sheet-title:focus { outline: none; }
-/* Placing a pin keeps the map above the sheet usable, so the dialog is not modal. */
-.sheet.placing { position: fixed; inset: auto 0 0 0; margin: 0 auto; z-index: 15; }
-.sheet.placing .sheet-body { gap: 10px; }
+/* A selected route or a new pin keeps the map above the sheet usable, so the dialog is not modal. */
+.sheet.docked { position: fixed; inset: auto 0 0 0; margin: 0 auto; z-index: 15; max-height: 70dvh; overflow-y: auto; }
+.sheet.docked .sheet-body { gap: 10px; }
+/* A long history must not push the sheet over the highlighted pin. */
+.sheet.docked .history { max-height: 122px; }
 .sheet .icon-btn:focus:not(:focus-visible) { outline: none; }
 .sheet-kicker { display: block; font-size: 0.75rem; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
 .sheet-label { font-size: 0.8rem; font-weight: 650; color: var(--muted); }

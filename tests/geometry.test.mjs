@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { snapToWall, snapToGrid, wallExtent, polylineMidpoint, wallLength, distanceAlong, pointAlong, spread, cluster } from '../js/geometry.js';
-import { freeSpot } from '../js/geometry.js';
+import { freeSpot, splitWidth } from '../js/geometry.js';
 
 const walls = [
   { id: 'a', name: 'A', points: [[0, 0], [10, 0]] },
@@ -73,4 +73,12 @@ test('a label stays put unless something covers it, then moves to a free spot', 
   assert.ok(Math.hypot(Math.max(Math.abs(pin.x - x) - 1, 0), Math.max(Math.abs(pin.y - y) - 0.5, 0)) >= pin.r);
   assert.notDeepEqual(freeSpot([5, 5], 2, 1, [], [{ x: 5, y: 5, w: 2, h: 1 }]), [5, 5]);
   assert.deepEqual(freeSpot([5, 5], 2, 1, [{ x: 5, y: 5, r: 50 }]), [5, 5]);
+});
+
+test('splitWidth puts the closest two pins apart, keeps all in view and stops at the minimum', () => {
+  const map = { width: 360, height: 360, apart: 36, min: 4 };
+  assert.equal(splitWidth([{ x: 0, y: 0 }, { x: 0.8, y: 0 }], map), 8);
+  assert.equal(splitWidth([{ x: 0, y: 0 }, { x: 0.1, y: 0 }], map), 4);
+  assert.equal(splitWidth([{ x: 0, y: 0 }, { x: 0.5, y: 0 }, { x: 9, y: 0 }], map), 11);
+  assert.equal(splitWidth([{ x: 0, y: 0 }, { x: 0, y: 0.5 }, { x: 0, y: 9 }], { ...map, height: 720 }), 5.5);
 });

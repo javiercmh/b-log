@@ -146,6 +146,20 @@ export function cluster(items, radius) {
   return groups;
 }
 
+/**
+ * How wide (grid units) a view has to be to split the number standing for `points` on a map of
+ * `width`×`height` pixels: the closest two `apart` pixels from each other, everything still in view
+ * and never narrower than `min`.
+ */
+export function splitWidth(points, { width, height, apart, min }) {
+  let closest = Infinity;
+  points.forEach((a, i) => points.slice(i + 1).forEach((b) => {
+    closest = Math.min(closest, Math.hypot(a.x - b.x, a.y - b.y));
+  }));
+  const extent = (k) => Math.max(...points.map((p) => p[k])) - Math.min(...points.map((p) => p[k]));
+  return Math.max(min, width * closest / apart, extent('x') + 2, (extent('y') + 2) * width / height);
+}
+
 function round2(n) {
   return Math.round(n * 100) / 100;
 }

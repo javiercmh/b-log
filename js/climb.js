@@ -9,51 +9,89 @@ import { $, h, toast, attempt, namedSwatch, paint } from './dom.js';
 
 const TOUCH = 22;        // screen pixels: how far from a pin or wall a tap still counts
 const GAP = 0.5;         // grid units: routes are shown at least this far apart along their wall
+const ROUTE_VIEW = 8;    // grid units across when zooming in on a tapped route
+const PLACE_VIEW = 11;   // and on a new pin, with more of the wall around it
 const RESULT_WORD = { flash: 'flashed', sent: 'sent', tried: 'tried' };
 const RESULT_LABEL = { flash: 'Flash', sent: 'Sent', tried: 'Tried' };
 
 let day = localIso();
 let followToday = true;  // keeps showing "today" when the app is reopened on a later day
 let openWall = null;     // id of the wall zoomed into, with its route list
-let placing = null;      // { key | null, wallId, x, y, gradeId, holdId, back } while a pin is placed
+let placing = null;      // { wallId, x, y, gradeId, holdId } while a new pin is placed
+let focus = null;        // { key | null, drag, undo } after tapping a pin, or a number (key null)
+let back = null;         // the view before that, to return to
+let entry = 'none';      // the history entry that lets Android Back leave: none, held or unwinding
+let sheetWanted = false; // false once the code closes the sheet itself
 let map = null;
-let drawnAim = null;     // where the pin being placed is drawn (spread from its neighbours)
+let drawnAim = null;     // where the highlighted pin is drawn (spread from its neighbours)
 let shown = [];          // the routes on the walls on the shown day
 
 export function init() {
   map = createMap($('climb-map'), {
-    onTap: handleTap, grab: grabPin, drag: movePin,
-    view: (whole) => { $('map-fit').hidden = whole || Boolean(placing); }   // nothing to zoom out to
+    onTap: handleTap, grab: grabPin, drag: dragPin, drop: dropPin,
+    view: (whole) => { $('map-fit').hidden = whole || Boolean(placing || focus?.key); }   // nothing to zoom out to
   });
 
   $('day-prev').onclick = () => setDay(addDays(day, -1));
   $('day-next').onclick = () => setDay(addDays(day, 1));
   $('day-btn').onclick = openDay;
-  $('map-fit').onclick = () => { openWall = null; render(); map.fit(); };
+  $('map-fit').onclick = () => { openWall = null; focus = back = null; render(); map.fit(); };
 
   const dialog = $('sheet');
-  dialog.addEventListener('close', () => {
-    if (dialog.open) return;          // already reopened with something else
-    if (placing) stopPlacing();
-    render();
+  // Closed by the system (Escape, or Back on a modal sheet), not by the code.
+  dialog.addEventListener('close', () => { if (!dialog.open && sheetWanted) leaveSheet(); });
+  // A tap on the backdrop closes it; a docked sheet has none, the map above it stays in use.
+  dialog.addEventListener('click', (e) => { if (e.target === dialog && !dialog.classList.contains('docked')) leaveSheet(); });
+  window.addEventListener('popstate', () => {
+    const was = entry;
+    entry = 'none';
+    if (was === 'held' && (placing || focus)) leaveSheet();
+    else syncBack();
   });
-  // A tap on the backdrop closes it; the pin sheet has none and must not lose the pin to a stray tap.
-  dialog.addEventListener('click', (e) => { if (e.target === dialog && !placing) dialog.close(); });
 }
 
-/** Called when another tab is shown: the pin sheet is not modal, so it has to be closed. */
-export function leave() {
-  if (placing) stopPlacing();
+function closeSheet() {
+  sheetWanted = false;
   if ($('sheet').open) $('sheet').close();
+}
+
+/** Closes whatever is open, forgets the selection and returns to the view it was opened from. */
+function leaveSheet() {
+  const view = back;
+  placing = focus = back = null;
+  closeSheet();
+  render();
+  if (view) map.setView(view);
+}
+
+/** One history entry while something is selected or placed, so that Android Back leaves it. */
+function syncBack() {
+  const wanted = Boolean(placing || focus);
+  if (wanted && entry === 'none') {
+    history.pushState({ blog: 'selection' }, '');
+    entry = 'held';
+  } else if (!wanted && entry === 'held') {
+    entry = 'unwinding';
+    history.back();
+  }
+}
+
+/** Called when another tab is shown: a docked sheet is not modal, so it has to be closed. */
+export function leave() {
+  if (placing || focus || $('sheet').open) leaveSheet();
 }
 
 /** Called when the app becomes visible again: roll over to the new day if we were on today. */
 export function refreshToday() {
   const today = localIso();
-  if (followToday && day !== today) { day = today; render(); }
+  if (!followToday || day === today) return;
+  if (placing || focus) leaveSheet();
+  day = today;
+  render();
 }
 
 function setDay(iso) {
+  if (focus) leaveSheet();
   const today = localIso();
   day = iso > today ? today : iso;
   followToday = day === today;
@@ -86,14 +124,16 @@ const icon = (s, result) => pinIcon({ ring: gradeColor(s.gradeId), fill: holdCol
 
 /**
  * Where each route is drawn: on its wall's current shape (a layout revision can reshape it), and
- * side by side with its neighbours. The saved x/y never change. Returns a Map key → [x, y].
+ * side by side with its neighbours. `aimed` overrides where one route is, or adds a new pin (no key).
+ * Drawing never changes the saved x/y. Returns a Map key → [x, y].
  */
 function spots(routes, walls, aimed) {
   const out = new Map();
   for (const w of walls) {
-    const here = routes.filter((r) => r.last.wallId === w.id && r.key !== aimed?.key)
-      .map((r) => ({ key: r.key, x: r.last.x, y: r.last.y }));
-    if (aimed && aimed.wallId === w.id) here.push({ key: 'aim', x: aimed.x, y: aimed.y });
+    // A dragged route keeps its place in the list, so selecting it never swaps it with a neighbour.
+    const here = routes.map((r) => (r.key === aimed?.key ? { key: r.key, ...aimed } : { key: r.key, ...r.last }))
+      .filter((r) => r.wallId === w.id);
+    if (aimed && !aimed.key && aimed.wallId === w.id) here.push({ ...aimed, key: 'aim' });
     if (!here.length) continue;
     const length = wallLength(w.points);
     // Kept off the ends, so routes at a corner shared by two walls do not land on each other.
@@ -105,6 +145,7 @@ function spots(routes, walls, aimed) {
 }
 
 export function render() {
+  syncBack();
   const today = localIso();
   // Today needs no label: just the calendar. A past day shows its date and the arrows.
   const past = day < today;
@@ -127,16 +168,20 @@ export function render() {
   renderPalette();
   renderWallPanel();
   // An open wall or a pin being placed gets the room of the palette.
-  $('palette').hidden = Boolean(openWall || placing);
+  $('palette').hidden = Boolean(openWall || placing || focus?.key);
   renderMap(walls);
 }
 
 function renderMap(walls = store.wallsOn(day)) {
   // Once something is logged on the shown day, the routes of other days step back.
   const started = shown.some((r) => r.onDay);
-  const aimed = placing && { key: placing.key, wallId: placing.wallId, x: placing.x, y: placing.y };
+  const selected = focus?.key && shown.find((r) => r.key === focus.key);
+  const aimKey = placing ? 'aim' : selected?.key;
+  const aimed = placing ? { wallId: placing.wallId, x: placing.x, y: placing.y }
+    : focus?.drag ? { key: focus.key, ...focus.drag } : null;
   const at = spots(shown, walls, aimed);
-  drawnAim = at.get('aim') || null;
+  drawnAim = at.get(aimKey) || null;
+  const colours = (s) => ({ ring: gradeColor(s.gradeId), fill: holdColor(s.holdId), fill2: holdColor2(s.holdId) });
 
   // Walls of an older layout can reach past the current grid.
   const ext = wallExtent([...walls, { points: store.gym.outline || [] }]);
@@ -154,15 +199,15 @@ function renderMap(walls = store.wallsOn(day)) {
     openWall,
     newWalls: new Set(walls.filter((w) => used.has(w.id) && !occupied.has(w.id)).map((w) => w.id)),
     home: latest ? [latest.last.x, latest.last.y] : null,
-    pins: shown.filter((r) => at.has(r.key) && r.key !== placing?.key).map((r) => {
+    pins: shown.filter((r) => at.has(r.key) && r.key !== aimKey).map((r) => {
       const [x, y] = at.get(r.key);
       return {
         x, y, item: r.key, result: r.best, faded: started && !r.onDay, small: r.best !== 'tried' && !r.onDay,
-        ring: gradeColor(r.last.gradeId), fill: holdColor(r.last.holdId), fill2: holdColor2(r.last.holdId)
+        ...colours(r.last)
       };
     }),
-    aim: placing && at.has('aim')
-      ? { x: at.get('aim')[0], y: at.get('aim')[1], ring: gradeColor(placing.gradeId), fill: holdColor(placing.holdId), fill2: holdColor2(placing.holdId) }
+    aim: drawnAim
+      ? { x: drawnAim[0], y: drawnAim[1], ...colours(placing || selected.last), result: placing ? 'sent' : selected.best }
       : null,
     label: `Gym map with ${shown.length} routes`
   });
@@ -197,7 +242,7 @@ function renderWallPanel() {
   const panel = $('wall-panel');
   const scrolled = panel.dataset.wall === openWall ? panel.querySelector('.scroll')?.scrollTop : 0;
   panel.dataset.wall = openWall || '';
-  const w = openWall && !placing ? store.wall(openWall) : null;
+  const w = openWall && !placing && !focus?.key ? store.wall(openWall) : null;
   panel.hidden = !w;
   if (!w) return;
   const order = (r) => [r.best === 'tried' ? 0 : 1, distanceAlong(w.points, [r.last.x, r.last.y])];
@@ -217,37 +262,66 @@ function renderWallPanel() {
 
 // --- Tapping the map ---
 
+function onAim(p, radius = TOUCH) {
+  return Boolean(drawnAim) && Math.hypot(p[0] - drawnAim[0], p[1] - drawnAim[1]) * map.pixels() < radius;
+}
+
 function handleTap(p, badgeWall) {
   if (placing) { movePin(p); return; }
+  // With a route's sheet open, a tap anywhere but on its pin goes back.
+  if (focus?.key) {
+    if (!onAim(p)) leaveSheet();
+    return;
+  }
   const hits = map.hits(p, TOUCH);
-  if (badgeWall && !(hits[0] && hits[0].px < 10)) {
+  if (!focus && badgeWall && !(hits[0] && hits[0].px < 10)) {
     openWall = badgeWall;
     render();
     map.focus(store.wall(badgeWall).points);
     return;
   }
   const near = snapToWall(p, store.wallsOn(day), TOUCH / map.pixels());
-  const keys = hits.flatMap((g) => g.items);
-  if (keys.length === 1 && hits[0].px < 12) { openRoute(keys[0], near); return; }
-  if (keys.length) { openHere(keys, near); return; }
+  if (hits.length) {
+    const { items } = hits[0];
+    if (items.length === 1) openRoute(items[0], near);
+    else openNumber(items, near);
+    return;
+  }
+  if (focus) { leaveSheet(); return; }
   if (!near) { toast('Tap closer to a wall.'); return; }
   startNew(near);
+}
+
+/** Zooms in until the number splits, for a second tap. Routes no zoom can split are listed. */
+function openNumber(keys, spot) {
+  back ??= map.getView();
+  focus ??= { key: null };
+  render();
+  if (!map.split(keys[0])) openHere(keys, spot);
 }
 
 // --- Sheet ---
 
 function sheet(kicker, title, ...body) {
   const dialog = $('sheet');
+  const docked = Boolean(placing || focus?.key);   // not modal: the map above stays in use
+  if (dialog.open && dialog.classList.contains('docked') !== docked) closeSheet();
   $('sheet-body').replaceChildren(
     h('div', { class: 'row-between' },
       h('h2', { id: 'sheet-title', tabindex: '-1', autofocus: true }, h('span', { class: 'sheet-kicker', text: kicker }), title),
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', text: '✕', onclick: () => dialog.close() })),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', text: '✕', onclick: leaveSheet })),
     ...body.filter(Boolean));
-  dialog.classList.toggle('placing', Boolean(placing));
+  dialog.classList.toggle('docked', docked);
+  sheetWanted = true;
   if (!dialog.open) {
-    if (placing) dialog.show();
+    if (docked) dialog.show();
     else dialog.showModal();
   }
+}
+
+/** Zooms in on the highlighted pin, centred in the map above the docked sheet. */
+function aimAt(point, width) {
+  map.aim(point, $('sheet').getBoundingClientRect().top, width);
 }
 
 /** The outcome buttons, each previewing the pin it gives the route. */
@@ -277,8 +351,7 @@ function logDay(r, result) {
       undo = () => store.removeSend(send.id);
     }
   });
-  if ($('sheet').open) $('sheet').close();
-  render();
+  leaveSheet();
   if (ok) undoToast(`${routeName(r.last)} ${RESULT_WORD[result]}`, undo);
 }
 
@@ -294,17 +367,31 @@ function openHere(keys, spot) {
 function openRoute(key, spot = null) {
   const r = shown.find((x) => x.key === key);
   if (!r) return;
+  back ??= map.getView();
+  focus = { key };
+  $('toast').hidden = true;   // it would lie over the sheet's buttons
+  routeSheet(spot);
+  render();
+  aimAt(drawnAim, ROUTE_VIEW);
+}
+
+function routeSheet(spot = null) {
+  const { key, undo } = focus;
+  const r = shown.find((x) => x.key === key);
   const choices = [['sent', r.best === 'tried' ? 'Sent it' : 'Sent again']];
   if (!r.logs.some((s) => s.date === day)) choices.push(['tried', 'Tried']);
   const here = spot || { wallId: r.last.wallId, x: r.last.x, y: r.last.y };
   sheet(store.wall(r.last.wallId)?.name || 'Wall', routeName(r.last),
-    h('div', {}, ...[...r.logs].reverse().map((s) => h('div', { class: 'log-row' },
+    undo
+      ? h('div', { class: 'row-between' }, h('span', { class: 'muted', text: 'Pin moved' }),
+        h('button', { type: 'button', class: 'link-btn', id: 'move-undo', text: 'Undo', onclick: undoMove }))
+      : h('p', { class: 'muted', text: 'Drag the pin to move it.' }),
+    h('div', { class: 'scroll history' }, ...[...r.logs].reverse().map((s) => h('div', { class: 'log-row' },
       h('span', { text: dayLabel(s.date) }),
       h('b', { text: { flash: 'Flashed', sent: 'Sent', tried: 'Tried' }[s.result] })))),
     results(r.last, choices, (result) => logDay(r, result)),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn ghost sm', id: 'route-edit', text: 'Edit', onclick: () => openEdit(key) }),
-      h('button', { type: 'button', class: 'btn ghost sm', id: 'route-move', text: 'Move pin', onclick: () => startMove(r) }),
+      h('button', { type: 'button', class: 'btn ghost sm', id: 'route-edit', text: 'Edit', onclick: () => { openEdit(key); aimAt(drawnAim, ROUTE_VIEW); } }),   // a taller sheet
       h('button', { type: 'button', class: 'btn ghost sm', text: '+ New here', onclick: () => startNew(here) }),
       day === localIso() ? h('button', { type: 'button', class: 'btn danger sm', id: 'route-gone', text: 'Gone', onclick: () => markGone(r) }) : null));
 }
@@ -312,23 +399,23 @@ function openRoute(key, spot = null) {
 function markGone(r) {
   let undo = null;
   const ok = attempt(() => { undo = store.updateRoutes([r.key], { goneOn: day }); });
-  $('sheet').close();
-  render();
+  leaveSheet();
   if (ok) undoToast('Route taken off the wall', undo);
 }
 
 /** Corrections: the route's colours, each day's outcome, or deleting an entry or the whole route. */
 function openEdit(key) {
   const logs = store.sends.filter((s) => routeKey(s) === key).sort((a, b) => a.date.localeCompare(b.date));
-  if (!logs.length) { $('sheet').close(); return; }
+  if (!logs.length) { leaveSheet(); return; }
   const last = logs.at(-1);
   const change = (fn) => {
-    if (attempt(fn)) { render(); openEdit(key); }
-    else $('sheet').close();   // the error toast is hidden behind a modal sheet
+    if (!attempt(fn)) { leaveSheet(); return; }   // leaves the error toast in view
+    render();
+    if (shown.some((r) => r.key === key)) openEdit(key);
+    else leaveSheet();
   };
   const remove = (undo, message) => {
-    $('sheet').close();
-    render();
+    leaveSheet();
     undoToast(message, undo);
   };
   sheet('Edit route', routeName(last),
@@ -364,12 +451,7 @@ function placeSheet() {
       style: `background:${paint(c)}`, onclick: () => { pick(c.id); placeSheet(); renderMap(); }
     })));
   const tip = h('p', { class: 'muted', text: 'Drag the pin, or tap the wall, to place it exactly.' });
-  const kicker = `${placing.key ? 'Move route' : 'New route'}${wall?.code ? ` · ${wall.code}` : ''}`;
-  if (placing.key) {
-    sheet(kicker, wall?.name || 'Wall', tip,
-      h('button', { type: 'button', class: 'btn primary', id: 'place-done', text: 'Done', onclick: saveMove }));
-    return;
-  }
+  const kicker = `New route${wall?.code ? ` · ${wall.code}` : ''}`;
   sheet(kicker, wall?.name || 'Wall', tip,
     h('span', { class: 'sheet-label', text: 'Difficulty' }),
     dots('Difficulty colour', store.gym.grades, placing.gradeId, (id) => { placing.gradeId = id; }),
@@ -379,44 +461,30 @@ function placeSheet() {
 }
 
 function startPlacing(next) {
-  const back = placing ? placing.back : map.getView();
-  placing = null;
-  if ($('sheet').open) $('sheet').close();
-  placing = { ...next, back };
+  back ??= map.getView();
+  focus = null;
+  placing = next;
   $('toast').hidden = true;   // it would lie over the sheet's swatches
   placeSheet();
   render();
-  map.aim(drawnAim || [placing.x, placing.y], $('sheet').getBoundingClientRect().top);
-}
-
-function stopPlacing() {
-  const { back } = placing;
-  placing = null;
-  $('sheet').classList.remove('placing');
-  map.setView(back);
+  aimAt(drawnAim || [placing.x, placing.y], PLACE_VIEW);
 }
 
 function startNew(spot) {
   const grade = store.selectedGrade();
   if (!grade) { toast('Add a colour in Setup first.'); return; }
-  startPlacing({ key: null, wallId: spot.wallId, x: spot.x, y: spot.y, gradeId: grade.id, holdId: null });
-}
-
-function startMove(r) {
-  const { wallId, x, y, gradeId, holdId } = r.last;
-  // Start where the pin is drawn now, which can differ from the saved spot after a reshape.
-  const w = store.wall(wallId);
-  const spot = w ? snapToWall([x, y], [w], Infinity) : null;
-  startPlacing({ key: r.key, wallId, x: spot?.x ?? x, y: spot?.y ?? y, gradeId, holdId });
+  startPlacing({ wallId: spot.wallId, x: spot.x, y: spot.y, gradeId: grade.id, holdId: null });
 }
 
 function grabPin(p) {
-  return Boolean(placing && drawnAim) && Math.hypot(p[0] - drawnAim[0], p[1] - drawnAim[1]) * map.pixels() < 32;
+  return Boolean(placing || focus?.key) && onAim(p, 32);
 }
 
+/** The wall spot a pin dragged or tapped to `p` goes to. */
+const wallSpot = (p) => snapToWall(p, store.wallsOn(day), 60 / map.pixels());
+
 function movePin(p) {
-  if (!placing) return;
-  const spot = snapToWall(p, store.wallsOn(day), 60 / map.pixels());
+  const spot = wallSpot(p);
   if (!spot) return;
   const wallChanged = spot.wallId !== placing.wallId;
   Object.assign(placing, { wallId: spot.wallId, x: spot.x, y: spot.y });
@@ -424,33 +492,41 @@ function movePin(p) {
   renderMap();
 }
 
-/** Closes the pin sheet and returns to the view it was opened from. */
-function finishPlacing() {
-  const view = map.getView();
-  const { back } = placing;
-  placing = null;
-  $('sheet').classList.remove('placing');
-  $('sheet').close();
+function dragPin(p) {
+  if (placing) { movePin(p); return; }
+  const spot = focus?.key && wallSpot(p);
+  if (!spot) return;
+  focus.drag = { wallId: spot.wallId, x: spot.x, y: spot.y };
+  renderMap();
+}
+
+/** Saves where the selected pin was dragged to; an interrupted drag puts it back. */
+function dropPin(cancelled) {
+  if (!focus?.drag) return;
+  const { key, drag } = focus;
+  focus.drag = null;
+  let undo = null;
+  if (!cancelled && attempt(() => { undo = store.updateRoutes([key], drag); })) focus.undo = undo;
   render();
-  map.setView(back || view);
+  if (undo) routeSheet();
+}
+
+function undoMove() {
+  if (!attempt(focus.undo)) return;
+  focus.undo = null;
+  render();
+  routeSheet();
+  aimAt(drawnAim, ROUTE_VIEW);
 }
 
 function saveNew(result) {
   const { wallId, x, y, gradeId, holdId } = placing;
   let send = null;
   if (!attempt(() => { send = store.addSend({ date: day, gradeId, holdId, wallId, x, y, result }); })) return;
-  finishPlacing();
+  leaveSheet();
   const holds = holdName(holdId);
   undoToast(`${store.grade(gradeId)?.name || 'Boulder'} ${RESULT_WORD[result]}${holds ? ` · ${holds} holds` : ''}`,
     () => store.removeSend(send.id));
-}
-
-function saveMove() {
-  const { key, wallId, x, y } = placing;
-  let undo = null;
-  if (!attempt(() => { undo = store.updateRoutes([key], { wallId, x, y }); })) return;
-  finishPlacing();
-  undoToast('Pin moved', undo);
 }
 
 // --- Wall reset ---
@@ -474,8 +550,7 @@ function openReset(wall) {
       onclick: () => {
         let undo = null;
         const ok = attempt(() => { undo = store.updateRoutes([...gone], { goneOn: day }); });
-        $('sheet').close();
-        render();
+        leaveSheet();
         if (ok) undoToast(`${wall.code || wall.name} reset`, undo);
       }
     }));
@@ -488,6 +563,7 @@ function openReset(wall) {
 
 /** The shown day: move to another one, and what was logged on it. */
 function openDay() {
+  if (focus) leaveSheet();
   const today = localIso();
   const go = (iso) => { setDay(iso); openDay(); };
   const rows = gradeCounts(store.sendsOn(day), store.gym.grades);

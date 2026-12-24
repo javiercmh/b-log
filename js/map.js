@@ -4,12 +4,13 @@
 // The floor and walls are neutral on purpose: colour on the map only ever means a logged boulder
 // (ring = difficulty, centre = holds), so a red pin never disappears against a red wall.
 
-import { polylineMidpoint, cluster, freeSpot } from './geometry.js';
+import { polylineMidpoint, cluster, freeSpot, splitWidth } from './geometry.js';
 import { h } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const PAD = 0.6;
 const CLUSTER_PX = 20;   // a pin's width on screen: pins that would overlap show as one number
+const SPLIT_PX = 36;     // how far apart a tapped number's closest pins are put
 const LABEL_PX = 20;     // wall labels, at every zoom
 const MIN_VIEW = 4;      // grid units across at full zoom: enough to split routes standing side by side
 export const PIN_R = 0.5;
@@ -31,7 +32,7 @@ function polyCenter(points) {
 /**
  * Creates a map inside `host`. Without `handlers` it is a static picture of the whole gym. With them
  * it pans and zooms: onTap([x, y], badgeWallId), grab([x, y]) → true to drag something instead of
- * the map, and drag([x, y]). Points are in grid units.
+ * the map, drag([x, y]) and drop(cancelled) when that finger lifts. Points are in grid units.
  */
 export function createMap(host, handlers = null) {
   const svg = el('svg', { class: 'map-svg', role: 'img' });
@@ -137,7 +138,14 @@ export function createMap(host, handlers = null) {
       clampPan();
       draw();
     });
-    const release = (e) => { pointers.delete(e.pointerId); pinch = null; };
+    const release = (e) => {
+      if (!pointers.delete(e.pointerId)) return;
+      pinch = null;
+      if (grabbed && moved && !pointers.size) {
+        grabbed = false;
+        handlers.drop(e.type === 'pointercancel');
+      }
+    };
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     svg.addEventListener('wheel', (e) => {
@@ -201,10 +209,24 @@ export function createMap(host, handlers = null) {
       view.y = (y0 + y1) / 2 - height() / 2;
       draw();
     },
-    /** Zooms in on a point and puts it in the middle of the map above screen row `bottom`. */
-    aim([x, y], bottom) {
+    /** Zooms in until the number holding `item` splits. False when no zoom would split it. */
+    split(item) {
+      const group = groups.find((g) => g.items.some((i) => i.item === item));
+      if (!view || !group) return false;
+      const width = svg.clientWidth;
+      const w = Math.min(view.w, splitWidth(group.items, { width, height: svg.clientHeight, apart: SPLIT_PX, min: MIN_VIEW }));
+      if (cluster(group.items, CLUSTER_PX * w / width).length < 2) return false;
+      const mid = (k) => (Math.min(...group.items.map((i) => i[k])) + Math.max(...group.items.map((i) => i[k]))) / 2;
+      view.w = w;
+      view.x = mid('x') - w / 2;
+      view.y = mid('y') - height() / 2;
+      draw();
+      return true;
+    },
+    /** Zooms in to `width` grid units on a point and centres it in the map above screen row `bottom`. */
+    aim([x, y], bottom, width) {
       if (!view) return;
-      view.w = Math.min(view.w, 11);
+      view.w = Math.min(view.w, width);
       const free = Math.max(80, Math.min(svg.clientHeight, bottom - svg.getBoundingClientRect().top));
       view.x = x - view.w / 2;
       view.y = y - free / 2 / px();
@@ -305,7 +327,7 @@ function drawPins(svg, view, groups, unit) {
   }
   if (view.aim) {
     el('circle', { class: 'pin-aim', cx: view.aim.x, cy: view.aim.y, r: 19 / unit, 'stroke-width': 2.5 / unit }, g);
-    drawPin(g, { ...view.aim, result: 'sent' }, 10 / unit / PIN_R);
+    drawPin(g, { result: 'sent', ...view.aim }, 10 / unit / PIN_R);
   }
 }
 
