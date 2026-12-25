@@ -158,6 +158,7 @@ Pure logic lives in `geometry.js` and `stats.js` so it can be unit tested in Nod
 | `js/back.js` | Android Back: the one history entry kept while the app is away from its start screen. |
 | `js/climb.js` | Climb screen: day button and sheet, palette, open wall, tap handling, route and crowd sheets, placing and moving pins, wall reset. |
 | `js/setup.js` | Setup screen: "Add your gym" card and picker sheet when no gym is loaded, row list and sub-pages, layout load/upload/save/share and updates, drag-to-reorder colour lists, app settings. |
+| `js/updates.js` | The app's own update banner and sheet, identical to the starter template's. |
 | `js/backup.js` | The app's own Backup & restore bottom sheet and restore confirmation over the host's file pickers, copied from the starter template. |
 | `js/progress.js` | Progress screen: climbing frequency card, comparison tiles, SVG stacked bar chart, legend, details, table, tops by colour. |
 | `js/map.js` | SVG renderer in grid units (`viewBox`): static map (Setup) or zoomable map with pan, pinch, number clusters and hit test (Climb); pin icon, static gym thumbnail (`mapThumb`). Receives data; never reads the store. |

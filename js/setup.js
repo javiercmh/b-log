@@ -8,6 +8,7 @@ import { $, h, toast, attempt, applyTheme, resolvedTheme, paint } from './dom.js
 import { save, share, hostSettings, updates } from './bridge.js';
 import { BUILT_IN_GYMS } from './gyms.js';
 import { createBackupDialog } from './backup.js';
+import { createUpdates } from './updates.js';
 
 const PAGES = {
   walls: { title: 'Map & walls', context: 'gym' },
@@ -81,8 +82,10 @@ export function init() {
     if (ownsBackup) backup.open();
     else hostSettings.openBackup(themeOptions()).catch((err) => toast(err.message));
   });
+  const updateScreens = createUpdates({ updates, name: 'B-log', toast });
+  updateScreens.start();
   $('btn-host-updates')?.addEventListener('click', () => {
-    updates.open().catch((err) => toast(err.message));
+    updateScreens.open().catch((err) => toast(err.message));
   });
 
   window.addEventListener('app2:settings', refreshHostControls);

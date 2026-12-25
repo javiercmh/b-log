@@ -321,8 +321,11 @@ remain. `data/` can contain managed shipped definitions as well as user records,
 so declare ownership explicitly. Domain records and preferences must be seeds,
 never managed replacements. Publisher app identity differs from installed App² ID.
 
-The wrapper exports `updates.available` and `updates.open()` (Promise resolving
-true when native review opens). Browsers report unavailable. The owning HTTPS
+`js/updates.js` draws the app's own update banner and sheet over the `updates` calls in `js/bridge.js` (host level
+14, `status().review === true`); older hosts open their own review through `updates.open()`. It installs the files
+first and keeps the rest in `localStorage`, so a checked app update still follows after the reload or a restart, and
+files that need a newer App² follow once it is installed. The file is the starter template's. Browsers report
+unavailable. The owning HTTPS
 origin and main frame are required; web callers cannot supply endpoints or install
 silently. Finish/save/acknowledge or cancel AI requests before updating. Native update state,
 full binary backups and recovery journals live beside the workspace; ordinary history is not
