@@ -1,6 +1,7 @@
 # B-log
 
-A boulder logbook for [App²](https://github.com/javiercmh/appapp). Load your gym's map, set its colour
+A boulder logbook for Android 8 or later.
+**[Download the latest release](https://github.com/javiercmh/b-log/releases/latest)**. Load your gym's map, set its colour
 grades, and tap the wall where you just climbed to log it as a flash, a send or a try, with the
 colour of its holds so you know which route it was.
 
@@ -14,13 +15,17 @@ colour of its holds so you know which route it was.
   Drag to order your gym's difficulty colours and the hold colours (including two-colour holds), and pick light, dark or system
   appearance.
 
-Everything stays on the phone in plain JSON files (`data/`), included in App² exports and backups.
-No internet permission needed.
+Everything stays on the phone in plain JSON files (`data/`), included in backups. Logging works
+offline; the app uses the internet only to check for updates.
 
 ## Install
 
-In App²: **+ Import → GitHub** and enter `javiercmh/b-log`. Updates arrive through App²'s update
-check.
+On your phone, open the [latest release](https://github.com/javiercmh/b-log/releases/latest),
+download the file ending in `.apk` and open it. Android may ask you to allow installs from your
+browser. Later versions install over it and keep your data.
+
+B-log also runs in [App²](https://github.com/javiercmh/appapp), which lets you inspect and change its
+code: **+ Import → GitHub**, then enter `javiercmh/b-log`. The two installs keep separate data.
 
 ## Development
 
