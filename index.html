@@ -72,7 +72,7 @@
 
     <div class="card">
       <div class="row-between">
-        <h2>Tops by colour</h2>
+        <h2 id="grade-bars-title">Tops by colour</h2>
         <span class="legend-inline"><i class="gb-key"></i>flashed</span>
       </div>
       <div id="grade-bars" class="grade-bars"></div>
@@ -88,7 +88,7 @@
       <!-- Fresh install: one way in. Tapping it opens the gym picker sheet. -->
       <button id="gym-add" class="add-card" hidden>
         <span class="add-plus" aria-hidden="true">+</span>
-        <span class="add-text"><b>Add your gym</b><small>Pick your gym to get its map and difficulty colours.</small></span>
+        <span class="add-text"><b>Add your gym</b><small>Pick your gym to get its map and difficulty grades.</small></span>
       </button>
       <div id="gym-card" class="card set-group" hidden>
         <div class="set-head">
@@ -99,7 +99,7 @@
         <div id="update-slot"></div>
         <button class="set-row" data-page="grades">
           <span class="set-ico" aria-hidden="true">◐</span>
-          <span class="set-main"><span class="set-title">Difficulty colours</span><span class="set-sub" id="row-grades"></span></span>
+          <span class="set-main"><span class="set-title">Difficulty</span><span class="set-sub" id="row-grades"></span></span>
           <span class="set-chev" aria-hidden="true">›</span>
         </button>
         <button class="set-row" data-page="gyms">
@@ -141,12 +141,30 @@
       </div>
 
       <div class="card" data-page="grades" hidden>
+        <div class="segmented wide" id="grade-style" role="radiogroup" aria-label="How this gym shows difficulty">
+          <button class="seg" data-grade-style="colour" role="radio">Colours</button>
+          <button class="seg" data-grade-style="number" role="radio">Numbers</button>
+        </div>
+        <div id="grade-numbers" hidden>
+          <p class="muted">For gyms that mark each boulder with a number. 1 is the easiest.</p>
+          <div class="row-between">
+            <b id="grade-top-label">Hardest grade</b>
+            <div class="stepper" role="group" aria-labelledby="grade-top-label">
+              <button id="grade-less" class="btn ghost" aria-label="One grade fewer">−</button>
+              <output id="grade-top"></output>
+              <button id="grade-more" class="btn ghost" aria-label="One grade more">+</button>
+            </div>
+          </div>
+          <p class="muted" id="grade-top-used" hidden>The hardest grade has logged boulders, so it can't be removed.</p>
+        </div>
+        <div id="grade-colours">
         <p class="muted">Drag <span aria-hidden="true">⠿</span> to reorder. The top colour is the hardest.</p>
         <div class="grade-scale">
           <div class="scale-rail" aria-hidden="true"><span>Hard</span><i></i><span>Easy</span></div>
           <ul id="grade-list" class="drag-list" aria-label="Difficulty colours, hardest first"></ul>
         </div>
         <button id="grade-add" class="btn ghost">+ Colour</button>
+        </div>
       </div>
 
       <div class="card" data-page="gyms" hidden>

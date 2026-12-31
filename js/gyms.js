@@ -70,5 +70,45 @@ export const BUILT_IN_GYMS = [
       { code: 'W7', name: 'East Overhang', color: '#3b82f6', labelPos: [18.6, 77], points: [[19, 65], [25, 65], [25, 72], [23, 74], [21, 76], [21, 81], [24, 82], [24, 84]] },
       { code: 'W8', name: 'Fußball Dome', color: '#a855f7', labelPos: [17.6, 87], points: [[24, 84], [21, 85], [20, 87], [21, 89], [24, 90], [24, 95]] }
     ]
+  },
+  {
+    format: 'b-log-layout',
+    version: 1,
+    id: 'boulder-monkeys',
+    revision: 1,
+    name: 'Boulder Monkeys Wien',
+    cols: 44,
+    rows: 81,
+    // Graded with numbers on the top hold: 1 = 4a–5a, 2 = 5a–5b, 3 = 5b–5c, 4 = 5c–6a, 5 = 6a–6b,
+    // 6 = 6b–6c, 7 = 6c–7a, 8 = 7a–7b+, 9 = 7b+–8a+ (bouldermonkeys.at, BM_Skala-Web.jpg).
+    gradeNumbers: 9,
+    // Traced from the gym's "Schraubplan" (January 2027), turned a quarter clockwise so it stands
+    // upright: the plan's left end is at the top, its bottom edge (entrance) on the left.
+    // 1 grid unit = 12 px of the 1080 px wide plan, roughly 0.85 m. Walls follow the climbing face.
+    outline: [[32, 0], [32, 62], [44, 62], [44, 81], [15, 81], [15, 31], [0, 28], [3, 12], [3, 0]],
+    zones: [
+      // Main hall: King Louie to Big Foot, Apex + Wukong, Traverse, Monkey-Wheel
+      { kind: 'mat', points: [[32, 0], [32, 4], [29, 4], [28, 6], [28, 11], [30, 22], [30, 23], [31, 42], [31, 44], [30, 48], [31, 53], [30, 60], [28, 60], [27, 60], [27, 57], [26, 22], [25, 14], [23, 0]] },
+      { kind: 'mat', points: [[21, 18], [24, 28], [24, 33], [23, 35], [25, 36], [25, 45], [24, 47], [25, 53], [25, 60], [21, 60], [21, 54], [20, 52], [20, 45], [22, 44], [22, 39], [20, 38], [20, 35], [21, 32], [21, 28], [17, 19]] },
+      { kind: 'mat', points: [[18, 25], [19, 29], [18, 35], [19, 38], [20, 39], [20, 43], [18, 45], [18, 52], [19, 55], [21, 56], [21, 67], [18, 67], [18, 61], [17, 58], [17, 29], [7, 27], [6, 25]] },
+      { kind: 'mat', points: [[11, 17], [11, 20], [12, 22], [12, 25], [6, 25], [7, 27], [2, 26], [3, 19], [5, 17]] },
+      // Back hall: Tensionboard, then Silberrücken and Top Out + Höhle
+      { kind: 'mat', points: [[44, 71], [44, 81], [35, 81], [35, 71]] },
+      { kind: 'mat', points: [[28, 71], [28, 73], [31, 74], [31, 79], [28, 80], [16, 80], [16, 76], [17, 74], [17, 68], [19, 68], [19, 71], [21, 76], [24, 74], [24, 72], [23, 71], [20, 71], [20, 68], [21, 69]] },
+      { kind: 'area', label: 'ENTRANCE', labelPos: [13, 8], points: [[23, 0], [25, 14], [15, 18], [3, 16], [3, 0]] }
+    ],
+    walls: [
+      { code: 'KL', name: 'King Louie', color: '#ea8f10', labelPos: [25.5, 13], points: [[32, 4], [29, 4], [28, 6], [28, 11], [30, 22], [30, 23]] },
+      { code: 'BA', name: 'Bananarama', color: '#f7b750', labelPos: [27.5, 32], points: [[30, 23], [31, 42]] },
+      { code: 'BF', name: 'Big Foot', color: '#e64f43', labelPos: [27.5, 51], points: [[31, 42], [31, 44], [30, 48], [31, 53], [30, 60], [28, 60]] },
+      { code: 'AP', name: 'Apex', color: '#b38d70', labelPos: [23.5, 30], points: [[17, 19], [21, 28], [21, 32], [20, 35], [20, 38], [22, 39], [22, 43]] },
+      { code: 'WU', name: 'Wukong', color: '#6f3541', labelPos: [23, 50], points: [[22, 43], [22, 44], [20, 45], [20, 52], [21, 54], [21, 60], [23, 60]] },
+      { code: 'TR', name: 'Traverse', color: '#88c3dc', labelPos: [14, 44], points: [[17, 29], [17, 58], [18, 61], [18, 67]] },
+      { code: 'MW', name: 'Monkey-Wheel', color: '#8fa045', labelPos: [4.5, 23], points: [[17, 29], [2, 26], [3, 19], [5, 17]] },
+      { code: 'MW2', name: 'Monkey-Wheel (inner wall)', color: '#8fa045', labelPos: [9.5, 21.5], points: [[12, 24], [7, 24]] },
+      { code: 'SI', name: 'Silberrücken', color: '#006f6b', labelPos: [27, 76.5], points: [[28, 71], [28, 73], [31, 74], [31, 79], [28, 80]] },
+      { code: 'TO', name: 'Top Out + Höhle', color: '#1ba1a1', labelPos: [18.5, 74], points: [[20, 68], [20, 71], [23, 71], [24, 72], [24, 74], [21, 76], [19, 71], [19, 68], [17, 68], [17, 74], [16, 76], [16, 80]] },
+      { code: 'TB', name: 'Tensionboard', color: '#e6d5c1', labelPos: [39, 76], points: [[42, 74], [42, 78]] }
+    ]
   }
 ];

@@ -1,7 +1,7 @@
 # AGENTS.md — B-log Subapp Specification & Developer Guide
 
 **B-log** is an offline boulder logbook that runs inside App². The user loads their gym's
-floor plan, defines the gym's own colour grades, and logs each boulder by tapping the wall where
+floor plan, defines the gym's own grades (colours or numbers), and logs each boulder by tapping the wall where
 it was. It answers "how many reds and blues did I climb today, and where?" and shows progress
 over weeks and months.
 
@@ -49,6 +49,9 @@ over weeks and months.
   - Pins: centre = hold colour (split for two colours, empty if none recorded), ring = difficulty colour (grey without a rating). Solid ring =
     sent, extra outer halo = flash, dashed ring = tried. Routes topped before the shown day are drawn
     smaller.
+  - **Number grades** (a gym that marks boulders 1–9, say): palette and sheets show neutral circles with
+    the number, and a pin is the hold colour with the number on it inside a **neutral ring**; result shapes
+    are the same. Without a rating the ring is grey with no number, and the palette shows **–**. A number of merged pins then reads **×3**, so it is never taken for a grade.
   - **Tapping**: near a pin selects its route. Near a number zooms in until it splits, for a second
     tap on the wanted pin (routes no zoom can split are listed with **Sent / Tried** and **+ New
     route here**). On empty wall it starts a new route; far from any wall only shows a hint. A **wall
@@ -98,7 +101,13 @@ over weeks and months.
     the wall and colour counts; a map thumbnail (turned on its side when the gym is taller than
     wide) that opens **Map & walls**, a read-only map with the zone key and the wall legend
     (code + name); the **layout update** banner when there is one; and rows:
-    - **Difficulty colours** (the row shows the colours easy → hard, left to right): stored
+    - **Difficulty** (the row shows the colours easy → hard, left to right, or "Numbers 1–9"): a
+      **Colours / Numbers** switch. Numbers only asks for the hardest grade (− / +, up to 20; one with
+      logged boulders cannot be removed). Switching keeps the other list, so logged boulders keep the
+      grade they were logged with, and switching back restores it. Only grades of the gym's own style can
+      be picked for a boulder; those of the other style remain in the history and rank as easier.
+      Progress charts numbers in shades of the accent (stronger = harder) under "Tops by grade".
+      Colours are stored
       easiest → hardest, shown hardest on top with a Hard ↑ / Easy ↓ scale. Each row has a name,
       a colour and a ⠿ handle: drag to reorder (or focus the handle and use ↑ ↓ keys). Layouts can
       optionally include their own `grades` (easiest → hardest), which are applied on load while
@@ -132,7 +141,8 @@ over weeks and months.
     the update once. A renamed built-in gym lists its old names in `formerNames`, so a gym loaded
     under an old name still matches (walls keep their history); the rename itself reaches existing
     installs through a revision bump.
-  - Built-in gyms so far: **RockTown Kaiserslautern** (`id: rocktown`, formerly "Rocktown").
+  - Built-in gyms so far: **RockTown Kaiserslautern** (`id: rocktown`, formerly "Rocktown") and
+    **Boulder Monkeys Wien** (`id: boulder-monkeys`, graded with numbers 1–9).
 
 Terminology: a **route** is a boulder on the wall; a **send** is one stored entry on it. A **top**
 is a completed climb (`flash` or `sent`); **every one counts**, repeats of a route too. `tried` is
@@ -203,7 +213,10 @@ Every mutation builds the next state, writes it, and publishes it only if the wr
   "source": { "id": "rocktown", "revision": 1 }
 }
 ```
-`grades` order is the difficulty order, easiest first. Hold colours are not part of the gym (see
+`grades` order is the difficulty order, easiest first. A gym that grades with numbers has
+`"gradeStyle": "number"` (absent = colours) and grades with a `"number"` (their `color` is never drawn);
+the list can hold both kinds. Screens use `store.gradeList()` (to log with) and `store.allGrades()`
+(history), not `gym.grades`. Hold colours are not part of the gym (see
 `settings.json`); a gym file written before v0.8 may still contain `holds`, which load moves to
 `settings.json` once (settings first, ids kept; if `settings.json` is damaged they stay in the
 gym file until it can be written). Wall `addedOn`/`removedOn` are
@@ -235,6 +248,8 @@ recolouring, moving and marking gone write all of them at once (`updateRoutes`).
 Built-in layouts also carry `"id"` (permanent) and `"revision"` (integer ≥ 1), and optionally
 `"formerNames"` (earlier names of the same gym, matched case-insensitively like the name). Walls may carry
 `code` (up to 8 characters, the wall's identity across revisions), `color` and `labelPos`.
+A gym that grades with numbers has `"gradeNumbers": 9` (the hardest, 1–20) instead of `grades`. Loading a
+layout sets the gym's grade style, except that an update of the same built-in gym keeps the one chosen in Setup.
 Validated on upload: grid 4–100, up to 200 walls (a file needs walls or an outline), 1–100 integer
 points per wall inside the grid, an optional name (trimmed, up to 60 characters), an optional outline of 3–100 such points, files up to 1 MiB.
 
@@ -270,7 +285,7 @@ real climbing data.
   **patch** for a fix or polish with no new feature, **major** only for a change that breaks
   existing saved data (`data/*.json` files the app can no longer read as before); removing or
   reworking a rarely used option is not major. Docs-only or tooling-only changes don't bump.
-- Chart colours are the gym's own difficulty colours (identity is fixed by the gym), so the
+- Chart colours are the gym's own difficulty colours (identity is fixed by the gym; shades of the accent for numbers), so the
   chart always pairs them with names: legend, tap details and the table view. Results are told
   apart by shape (halo = flash, solid ring = sent, dashed ring = tried), never by colour alone.
 - UI language is English. No `alert()`/`confirm()`; use the toast and inline hints.

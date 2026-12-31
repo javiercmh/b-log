@@ -1,10 +1,11 @@
 // progress.js — the Progress screen: climbing frequency, headline tiles and a stacked bar chart of tops per period.
 // Bar colours are the gym's own grade colours (identity is fixed by the hold colour), so the
 // legend, per-bar details and the table view always carry the grade names as well.
+// Number grades have no colour of their own: they get shades of the accent, stronger = harder.
 
 import * as store from './store.js';
 import { NO_GRADE, topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart, frequency, isTop } from './stats.js';
-import { $, h } from './dom.js';
+import { $, h, gradeLabel } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const COUNT = 12;
@@ -12,16 +13,30 @@ const W = 340;
 const H = 190;
 const M = { top: 10, right: 6, bottom: 24, left: 26 };
 
+/** The shade of a number grade: towards the accent up to the middle, then on towards the text colour. */
+function shade(number, top) {
+  const t = top > 1 ? (number - 1) / (top - 1) : 1;
+  return t <= 0.5 ? `color-mix(in srgb, var(--accent) ${Math.round(30 + 140 * t)}%, var(--surface-solid))`
+    : `color-mix(in srgb, var(--text) ${Math.round(140 * (t - 0.5))}%, var(--accent))`;
+}
+
+/** All grades, with number grades given the shade they are charted in. */
+function chartGrades() {
+  const all = store.allGrades();
+  const top = Math.max(...all.map((g) => g.number || 0));
+  return all.map((g) => (g.number ? { ...g, color: shade(g.number, top) } : g));
+}
+
 let period = 'week';
 let activeIndex = null;
 let activeDay = null;
 
 export function init() {
-  for (const btn of document.querySelectorAll('.seg')) {
+  for (const btn of document.querySelectorAll('.seg[data-period]')) {
     btn.onclick = () => {
       period = btn.dataset.period;
       activeIndex = null;
-      document.querySelectorAll('.seg').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.seg[data-period]').forEach((b) => b.classList.toggle('active', b === btn));
       render();
     };
   }
@@ -59,8 +74,9 @@ function periodsBefore(start, count) {
 
 export function render() {
   const today = localIso();
-  const rated = store.gym.grades;
+  const rated = chartGrades();
   const grades = [NO_GRADE, ...rated];   // boulders without a rating count too, below the easiest
+  $('grade-bars-title').textContent = store.usesNumbers() ? 'Tops by grade' : 'Tops by colour';
   const buckets = topBuckets(store.sends, period, COUNT, today);
   const from = buckets[0].start;
   const keyOf = period === 'month' ? monthStart : weekStart;
@@ -154,7 +170,7 @@ function renderTiles(now, before) {
     tile('Flash rate', now.firstTops ? `${Math.round((100 * now.flashes) / now.firstTops)}%` : '—',
       h('span', { class: 'delta', text: `${now.flashes} of ${now.firstTops} first top${now.firstTops === 1 ? '' : 's'}` })),
     tile('Hardest top', hard ? hard.name : '—', wasHard,
-      hard ? h('span', { class: 'gpill', style: `background:${hard.color}` }) : null, true));
+      hard && !hard.number ? h('span', { class: 'gpill', style: `background:${hard.color}` }) : null, true));
 }
 
 /** Tops per colour, hardest first; the solid part of each bar is the flashes. */
@@ -167,7 +183,7 @@ function renderGradeBars(sends, grades) {
   const max = Math.max(...rows.map((r) => r.flash + r.sent));
   $('grade-bars').replaceChildren(...rows.map((r) => {
     const tops = r.flash + r.sent;
-    return h('div', { class: 'gb-row', 'aria-label': `${r.grade.name}: ${tops} tops, ${r.flash} flashed` },
+    return h('div', { class: 'gb-row', 'aria-label': `${gradeLabel(r.grade)}: ${tops} tops, ${r.flash} flashed` },
       h('span', { class: 'gb-name' }, h('i', { class: 'dot', style: `background:${r.grade.color}` }), r.grade.name),
       h('span', { class: 'gb-track' },
         h('span', { class: 'gb-bar', style: `width:${(100 * tops) / max}%;--g:${r.grade.color}` },

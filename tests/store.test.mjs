@@ -246,6 +246,7 @@ test('every built-in gym is a valid layout', async () => {
     assert.equal(exported.walls[0].color, g.walls[0].color);
     assert.equal(exported.zones.length, g.zones.length);
     assert.deepEqual(exported.grades, g.grades);
+    assert.equal(exported.gradeNumbers, g.gradeNumbers);
     store.restoreLayout(r.previous);
   }
 });
@@ -499,4 +500,71 @@ test('the Chimera seed defaults match the seed files', async () => {
   const { app2Update } = await json('manifest.json');
   assert.deepEqual(Object.keys(app2Update.seedDefaults), app2Update.seedFiles);
   for (const path of app2Update.seedFiles) assert.deepEqual(app2Update.seedDefaults[path], await json(path));
+});
+
+const numberGym = (over = {}) => store.parseLayout(JSON.stringify({
+  name: 'Numbers', cols: 8, rows: 8, gradeNumbers: 3, walls: [{ name: 'Cave', points: [[1, 1], [1, 5]] }], ...over
+}));
+const names = (list) => list.map((g) => g.name);
+
+test('switching to numbers and back keeps both lists and the logged grades', () => {
+  const w = store.addWall('Slab', [[0, 0], [4, 0]]);
+  store.addSend({ date: localIso(), gradeId: 'g_red', wallId: w.id, x: 1, y: 0, result: 'sent' });
+  const colours = structuredClone(store.gradeList());
+  store.setGradeStyle(true);
+  store.load();
+  assert.ok(store.usesNumbers());
+  assert.deepEqual(names(store.gradeList()), ['1', '2', '3', '4', '5']);
+  assert.equal(store.grade(store.sends[0].gradeId).name, 'Red');
+  assert.equal(store.allGrades().at(-1).number, 5);
+  const five = store.gradeList()[4].id;
+  store.setGradeStyle(false);
+  assert.deepEqual(store.gradeList(), colours);
+  store.setGradeStyle(true);
+  assert.equal(store.gradeList()[4].id, five);
+});
+
+test('the hardest number can change, but never drops a logged grade', () => {
+  store.setGradeStyle(true);
+  store.setGradeNumbers(11);
+  assert.deepEqual(names(store.gradeList()).slice(-2), ['10', '11']);
+  const w = store.addWall('Slab', [[0, 0], [4, 0]]);
+  store.addSend({ date: localIso(), gradeId: store.gradeList()[9].id, wallId: w.id, x: 1, y: 0, result: 'sent' });
+  store.setGradeNumbers(10);
+  assert.throws(() => store.setGradeNumbers(9));
+  assert.equal(store.gradeList().length, 10);
+  store.setGradeNumbers(0);
+  store.setGradeNumbers(store.MAX_GRADE_NUMBER + 1);
+  assert.equal(store.gradeList().length, 10);
+});
+
+test('a layout with number grades loads, exports, undoes, and keeps logged colours out of the picker', () => {
+  const w = store.addWall('Slab', [[0, 0], [4, 0]]);
+  store.addSend({ date: localIso(), gradeId: 'g_blue', wallId: w.id, x: 1, y: 0, result: 'sent' });
+  const r = store.importLayout(numberGym());
+  store.load();
+  assert.deepEqual(names(store.gradeList()), ['1', '2', '3']);
+  assert.deepEqual(names(store.allGrades()), ['Blue', '1', '2', '3']);
+  assert.equal(store.layoutFile().gradeNumbers, 3);
+  assert.equal(store.layoutFile().grades, undefined);
+  store.restoreLayout(r.previous);
+  store.load();
+  assert.equal(store.usesNumbers(), false);
+  assert.equal(store.gradeList().length, 5);
+  for (const bad of [0, 21, 2.5, '9']) assert.throws(() => numberGym({ gradeNumbers: bad }));
+});
+
+test('an update of a built-in gym keeps the grade style chosen in Setup; another gym sets its own', () => {
+  const colourGym = (revision, id = 'c') => store.parseLayout(JSON.stringify({
+    id, revision, name: id, cols: 8, rows: 8, grades: [{ name: 'Blue', color: '#2563eb' }], walls: [{ code: 'A', name: 'A', points: [[1, 1], [1, 5]] }]
+  }));
+  store.importLayout(colourGym(1));
+  store.setGradeStyle(true);
+  store.setGradeNumbers(6);
+  store.importLayout(colourGym(2));
+  assert.ok(store.usesNumbers());
+  assert.equal(store.gradeList().length, 6);
+  store.importLayout(colourGym(1, 'd'));
+  assert.equal(store.usesNumbers(), false);
+  assert.deepEqual(names(store.gradeList()), ['Blue']);
 });

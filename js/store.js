@@ -81,6 +81,7 @@ const isPoint = (p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNu
 const ZONE_KINDS = new Set(['mat', 'walkway', 'area', 'floor']);
 const colourOk = (c) => c && typeof c.id === 'string' && typeof c.name === 'string' && isColor(c.color)
   && (c.color2 === undefined || isColor(c.color2));
+const gradeOk = (g) => colourOk(g) && (g.number === undefined || (Number.isInteger(g.number) && g.number >= 1));
 const colourListOk = (list) => Array.isArray(list) && list.every(colourOk);
 
 function validZone(z) {
@@ -108,7 +109,8 @@ export function validGym(g) {
   const zonesOk = g.zones === undefined || g.zones === null || (Array.isArray(g.zones) && g.zones.every(validZone));
   const nameOk = g.name === undefined || g.name === null || typeof g.name === 'string';
   const sourceOk = g.source === undefined || g.source === null || validSource(g.source);
-  return wallsOk && g.grades.every(colourOk) && holdsOk && outlineOk && zonesOk && nameOk && sourceOk;
+  const styleOk = g.gradeStyle === undefined || (g.gradeStyle === 'number' && g.grades.some((x) => x?.number));
+  return wallsOk && styleOk && g.grades.every(gradeOk) && holdsOk && outlineOk && zonesOk && nameOk && sourceOk;
 }
 
 /** Which built-in gym (and which revision of it) the current layout was loaded from. */
@@ -192,6 +194,55 @@ export function grade(id) { return gym.grades.find((g) => g.id === id) || null; 
 export function hold(id) { return (id && settings.holds.find((h) => h.id === id)) || null; }
 export function wall(id) { return gym.walls.find((w) => w.id === id) || null; }
 export function sendsOn(date) { return sends.filter((s) => s.date === date); }
+
+// --- Difficulty: colours or numbers ---
+// `gym.gradeStyle` is 'number' for a gym that grades with numbers, absent for colours. A numbered grade
+// has a `number`. `gym.grades` can hold both kinds: switching keeps the other kind, so boulders logged
+// with it keep their grade and switching back restores the list.
+
+export const MAX_GRADE_NUMBER = 20;
+const NUMBER_COLOR = '#64748b';   // never drawn; every grade in gym.json has a colour
+export const usesNumbers = () => gym.gradeStyle === 'number';
+const newNumber = (number) => ({ id: uid(`g${number}`), name: String(number), color: NUMBER_COLOR, number });
+const styleKey = (numbers) => ({ gradeStyle: numbers ? 'number' : undefined });
+
+/** The grades to log with, easiest first: only those of the gym's own style. */
+export function gradeList() {
+  return usesNumbers()
+    ? gym.grades.filter((g) => g.number).sort((a, b) => a.number - b.number)
+    : gym.grades.filter((g) => !g.number);
+}
+
+/** Every grade, for the history: those of the other style count as easier than the gym's own. */
+export function allGrades() {
+  const own = gradeList();
+  return [...gym.grades.filter((g) => !own.includes(g)), ...own];
+}
+
+/** Switches the gym between difficulty colours and numbers (as many as there were colours, at first). */
+export function setGradeStyle(numbers) {
+  if (numbers === usesNumbers()) return;
+  let grades = gym.grades;
+  if (!grades.some((g) => Boolean(g.number) === numbers)) {
+    const added = numbers
+      ? Array.from({ length: Math.max(1, Math.min(MAX_GRADE_NUMBER, grades.length)) }, (_, i) => newNumber(i + 1))
+      : structuredClone(DEFAULT_GYM.grades);
+    grades = [...grades, ...added];
+  }
+  commitGym({ ...gym, ...styleKey(numbers), grades });
+}
+
+/** Sets the hardest number. A number used by logged boulders cannot be removed. */
+export function setGradeNumbers(top) {
+  if (!Number.isInteger(top) || top < 1 || top > MAX_GRADE_NUMBER) return;
+  const drop = gym.grades.filter((g) => g.number > top);
+  if (drop.some((g) => colourSendCount('grades', g.id) > 0)) {
+    throw new Error('This grade is used by logged boulders, so it cannot be removed.');
+  }
+  const have = new Set(gym.grades.map((g) => g.number));
+  const added = Array.from({ length: top }, (_, i) => i + 1).filter((n) => !have.has(n)).map(newNumber);
+  commitGym({ ...gym, grades: [...gym.grades.filter((g) => !drop.includes(g)), ...added] });
+}
 
 // --- Settings ---
 
@@ -341,9 +392,9 @@ export function layoutFile() {
     rows: gym.rows,
     ...(gym.outline ? { outline: gym.outline } : {}),
     ...(gym.zones && gym.zones.length ? { zones: gym.zones } : {}),
-    ...(gym.grades && gym.grades.length
-      ? { grades: gym.grades.map((g) => ({ name: g.name, color: g.color })) }
-      : {}),
+    ...(usesNumbers()
+      ? { gradeNumbers: gradeList().at(-1).number }
+      : gradeList().length ? { grades: gradeList().map((g) => ({ name: g.name, color: g.color })) } : {}),
     walls: activeWalls().map((w) => ({
       ...(w.code ? { code: w.code } : {}),
       name: w.name,
@@ -408,6 +459,10 @@ export function parseLayout(text) {
       grades = v.grades.map((g) => ({ name: g.name.trim().slice(0, 24), color: g.color }));
     }
   }
+  const gradeNumbers = v.gradeNumbers ?? null;
+  if (gradeNumbers !== null && (!Number.isInteger(gradeNumbers) || gradeNumbers < 1 || gradeNumbers > MAX_GRADE_NUMBER)) {
+    throw new Error(`The number grades in this layout must go from 1 to at most ${MAX_GRADE_NUMBER}.`);
+  }
   if (!walls.length && !outline) throw new Error('This layout has no walls.');
   if (walls.length > MAX_LAYOUT_WALLS) throw new Error(`A layout can have at most ${MAX_LAYOUT_WALLS} walls.`);
   const name = typeof v.name === 'string' && v.name.trim() ? v.name.trim().slice(0, MAX_GYM_NAME) : null;
@@ -425,7 +480,7 @@ export function parseLayout(text) {
     rows: v.rows,
     outline,
     ...(zones ? { zones } : {}),
-    ...(grades ? { grades } : {}),
+    ...(gradeNumbers ? { gradeNumbers } : grades ? { grades } : {}),
     walls: walls.map((w, i) => {
       if (!Array.isArray(w.points) || !w.points.length || w.points.length > MAX_WALL_POINTS || !w.points.every(onGrid)
         || (w.code !== undefined && w.code !== null && typeof w.code !== 'string')
@@ -473,7 +528,8 @@ export function isFromBuiltIn(builtIn) {
  * wall keeps its id and history and only takes the new shape. Unmatched walls with logged boulders are
  * retired (kept for the history); unused ones are dropped.
  * When the layout includes grades, existing grade IDs matching by name are reused, and any unlisted
- * grades with logged boulders are kept so history stays intact. Returns the previous state for Undo.
+ * grades with logged boulders are kept so history stays intact. The layout also sets colours or numbers,
+ * except that an update of a built-in gym keeps the style chosen in Setup. Returns the previous state for Undo.
  */
 export function importLayout(layout) {
   const today = localIso();
@@ -485,7 +541,8 @@ export function importLayout(layout) {
     walls: gym.walls,
     outline: gym.outline || null,
     zones: gym.zones || null,
-    grades: gym.grades
+    grades: gym.grades,
+    gradeStyle: gym.gradeStyle
   };
   const current = new Map(sameGym(layout) ? activeWalls().map((w) => [wallKey(w), w]) : []);
   const matched = new Set();
@@ -518,19 +575,28 @@ export function importLayout(layout) {
   });
 
   let nextGrades = gym.grades;
-  if (layout.grades && layout.grades.length) {
-    const existingByName = new Map(gym.grades.map((g) => [g.name.toLowerCase(), g]));
+  let numbers = usesNumbers();
+  const wanted = layout.gradeNumbers
+    ? Array.from({ length: layout.gradeNumbers }, (_, i) => ({ name: String(i + 1), color: NUMBER_COLOR, number: i + 1 }))
+    : layout.grades;
+  if (wanted && wanted.length) {
+    const keepStyle = Boolean(layout.source) && sameGym(layout);
+    if (!keepStyle) numbers = Boolean(layout.gradeNumbers);
+    // Numbers only ever match numbers, colours only colours.
+    const nameKey = (g) => `${g.number ? '#' : ''}${g.name.toLowerCase()}`;
+    const existingByName = new Map(gym.grades.map((g) => [nameKey(g), g]));
     const usedIds = new Set();
     const gStamp = uid('g');
-    const mapped = layout.grades.map((g, i) => {
-      const match = existingByName.get(g.name.toLowerCase());
+    const mapped = wanted.map((g, i) => {
+      const match = existingByName.get(nameKey(g));
       if (match && !usedIds.has(match.id)) {
         usedIds.add(match.id);
-        return { id: match.id, name: g.name, color: g.color };
+        return { id: match.id, ...g };
       }
-      return { id: `${gStamp}${i}`, name: g.name, color: g.color };
+      return { id: `${gStamp}${i}`, ...g };
     });
-    const preserved = gym.grades.filter((g) => !usedIds.has(g.id) && colourSendCount('grades', g.id) > 0);
+    const preserved = gym.grades.filter((g) => !usedIds.has(g.id)
+      && (colourSendCount('grades', g.id) > 0 || (keepStyle && Boolean(g.number) !== Boolean(layout.gradeNumbers))));
     nextGrades = [...mapped, ...preserved];
   }
 
@@ -543,6 +609,7 @@ export function importLayout(layout) {
     outline: layout.outline || null,
     zones: layout.zones || null,
     grades: nextGrades,
+    ...styleKey(numbers),
     walls: [...kept, ...walls]
   });
   return { previous, added, reshaped, kept: matched.size, retired: retiring.length };
@@ -585,7 +652,8 @@ export function restoreLayout(previous) {
     walls: previous.walls,
     outline: previous.outline,
     zones: previous.zones || null,
-    grades: previous.grades || gym.grades
+    grades: previous.grades || gym.grades,
+    gradeStyle: previous.gradeStyle
   });
 }
 
@@ -601,12 +669,12 @@ const ID_PREFIX = { grades: 'g', holds: 'h' };
 
 /** The current list of a kind: the gym's difficulty colours or the app's hold colours. */
 export function colours(kind) {
-  return kind === 'holds' ? settings.holds : gym.grades;
+  return kind === 'holds' ? settings.holds : gym.grades.filter((g) => !g.number);
 }
 
 function commitColours(kind, list) {
   if (kind === 'holds') commitSettings({ ...settings, holds: list });
-  else commitGym({ ...gym, grades: list });
+  else commitGym({ ...gym, grades: [...list, ...gym.grades.filter((g) => g.number)] });
 }
 
 export function addColour(kind, name, color) {

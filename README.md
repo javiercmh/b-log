@@ -10,7 +10,7 @@ colour of its holds so you know which route it was.
   switches days and counts flashes, sends and tries per colour.
 - **Progress**: how often you climb (the last 7 days and days per week), tops per week or month as a stacked chart by colour, sessions, flashes and your
   hardest colour.
-- **Setup**: add your gym from the built-in list (RockTown Kaiserslautern so far) or upload, save and share gym layout files. A fresh install opens here.
+- **Setup**: add your gym from the built-in list (RockTown Kaiserslautern and Boulder Monkeys Wien so far), choose colours or numbers for its difficulty grades, or upload, save and share gym layout files. A fresh install opens here.
   When a built-in gym's map changes, B-log offers the update and keeps your walls and history.
   Drag to order your gym's difficulty colours and the hold colours (including two-colour holds), and pick light, dark or system
   appearance.

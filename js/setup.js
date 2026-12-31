@@ -1,5 +1,5 @@
 // setup.js — the Setup screen: a list of rows (this gym, all gyms, app) that each open a sub-page.
-// Sub-pages: map & walls, difficulty colours, changing/uploading gyms, hold colours, app settings.
+// Sub-pages: map & walls, difficulty (colours or numbers), changing/uploading gyms, hold colours, app settings.
 // With no gym loaded, "Your gym" is a single "Add your gym" card that opens the gym picker sheet.
 
 import * as store from './store.js';
@@ -12,7 +12,7 @@ import { createUpdates } from './updates.js';
 
 const PAGES = {
   walls: { title: 'Map & walls', context: 'gym' },
-  grades: { title: 'Difficulty colours', context: 'gym' },
+  grades: { title: 'Difficulty', context: 'gym' },
   gyms: { title: 'Change gym', context: 'gym' },
   holds: { title: 'Hold colours', context: 'All gyms' },
   app: { title: 'App settings', context: '' }
@@ -51,6 +51,13 @@ export function init() {
   $('layout-save').onclick = saveLayout;
   $('layout-share').onclick = shareLayout;
   $('layout-share').hidden = !share.available;
+
+  for (const btn of document.querySelectorAll('[data-grade-style]')) {
+    btn.onclick = () => { if (attempt(() => store.setGradeStyle(btn.dataset.gradeStyle === 'number'))) render(); };
+  }
+  const step = (by) => () => { if (attempt(() => store.setGradeNumbers(store.gradeList().at(-1).number + by))) render(); };
+  $('grade-less').onclick = step(-1);
+  $('grade-more').onclick = step(1);
 
   for (const kind of Object.keys(LISTS)) {
     $(LISTS[kind].add).onclick = () => {
@@ -178,7 +185,8 @@ export function openAddGym() {
 /** "10 walls · 6 colours" for a built-in layout. */
 function gymSummary(g) {
   const parts = [g.walls.length ? `${g.walls.length} wall${g.walls.length === 1 ? '' : 's'}` : 'Outline only'];
-  if (g.grades?.length) parts.push(`${g.grades.length} colours`);
+  if (g.gradeNumbers) parts.push(`grades 1–${g.gradeNumbers}`);
+  else if (g.grades?.length) parts.push(`${g.grades.length} colours`);
   return parts.join(' · ');
 }
 
@@ -296,6 +304,8 @@ const strip = (list) => h('span', { class: 'strip', 'aria-hidden': 'true' },
 
 export function render() {
   const walls = store.activeWalls();
+  const grades = store.gradeList();
+  const numbers = store.usesNumbers();
   const hasGym = store.hasGym();
   $('gym-add').hidden = hasGym;
   $('gym-card').hidden = !hasGym;
@@ -305,10 +315,11 @@ export function render() {
     }));
   }
   if (document.activeElement !== $('gym-name')) $('gym-name').value = store.gym.name || '';
-  $('gym-meta').textContent = `${walls.length} wall${walls.length === 1 ? '' : 's'} · ${store.gym.grades.length} difficulty colours`;
-  $('row-grades').replaceChildren(h('span', { class: 'strip-scale' },
-    h('span', { text: 'Easy' }), strip(store.gym.grades), h('span', { text: 'Hard' })));
-  $('row-grades').setAttribute('aria-label', `Easiest to hardest: ${store.gym.grades.map((g) => g.name).join(', ')}`);
+  $('gym-meta').textContent = `${walls.length} wall${walls.length === 1 ? '' : 's'} · ${
+    numbers ? `grades 1–${grades.at(-1).number}` : `${grades.length} difficulty colours`}`;
+  $('row-grades').replaceChildren(numbers ? `Numbers 1–${grades.at(-1).number}` : h('span', { class: 'strip-scale' },
+    h('span', { text: 'Easy' }), strip(grades), h('span', { text: 'Hard' })));
+  $('row-grades').setAttribute('aria-label', `Easiest to hardest: ${grades.map((g) => g.name).join(', ')}`);
   $('row-holds').replaceChildren(strip(store.colours('holds')));
   $('row-holds').setAttribute('aria-label', store.colours('holds').map((c) => c.name).join(', '));
   renderRowApp();
@@ -322,7 +333,7 @@ export function render() {
     renderMapLegend($('setup-legend'), { walls, zones: store.gym.zones });
   }
   if (page === 'gyms') renderBuiltIns();
-  if (page === 'grades') renderColours('grades');
+  if (page === 'grades') renderDifficulty(grades, numbers);
   if (page === 'holds') renderColours('holds');
   if (page === 'app') {
     for (const btn of document.querySelectorAll('[data-theme-choice]')) {
@@ -331,6 +342,24 @@ export function render() {
       btn.setAttribute('aria-checked', String(on));
     }
   }
+}
+
+/** Colours or numbers, and the list or the hardest number that goes with it. */
+function renderDifficulty(grades, numbers) {
+  for (const btn of document.querySelectorAll('[data-grade-style]')) {
+    const on = (btn.dataset.gradeStyle === 'number') === numbers;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-checked', String(on));
+  }
+  $('grade-numbers').hidden = !numbers;
+  $('grade-colours').hidden = numbers;
+  if (!numbers) { renderColours('grades'); return; }
+  const top = grades.at(-1);
+  const used = store.colourSendCount('grades', top.id) > 0;
+  $('grade-top').textContent = String(top.number);
+  $('grade-less').disabled = used || top.number === 1;
+  $('grade-more').disabled = top.number >= store.MAX_GRADE_NUMBER;
+  $('grade-top-used').hidden = !used;
 }
 
 function renderBuiltIns() {

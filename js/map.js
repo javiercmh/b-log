@@ -2,7 +2,8 @@
 // and renders the zone & wall legend. Pure presentation: never reads the store.
 //
 // The floor and walls are neutral on purpose: colour on the map only ever means a logged boulder
-// (ring = difficulty, centre = holds), so a red pin never disappears against a red wall.
+// (ring = difficulty, centre = holds; in a gym with number grades the number stands on the centre and the
+// ring is neutral), so a red pin never disappears against a red wall.
 
 import { polylineMidpoint, cluster, freeSpot, splitWidth } from './geometry.js';
 import { h } from './dom.js';
@@ -230,7 +231,7 @@ export function createMap(host, handlers = null) {
     svg,
     /**
      * data = { cols, rows, outline, zones, walls, label, home: [x, y] | null, openWall: id | null,
-     *          newWalls: Set of ids, pins: [{x, y, ring, fill, result, today, small, item}],
+     *          newWalls: Set of ids, pins: [{x, y, ring, fill, number, result, today, small, item}],
      *          aim: {x, y, ring, fill} | null }
      */
     render(next) {
@@ -363,6 +364,8 @@ function drawGym(svg, view, s, unit, taken = []) {
 function drawPins(svg, view, groups, unit) {
   const g = el('g', { class: 'map-pins' }, svg);
   const px = pinScale(unit) / unit;   // one pin pixel, in grid units
+  // Next to numbered pins a count reads "×3", so it is never taken for a grade.
+  const times = view.pins.some((p) => p.number) ? '×' : '';
   for (const group of groups) {
     const [pin] = group.items;
     const many = group.items.length > 1;
@@ -377,8 +380,8 @@ function drawPins(svg, view, groups, unit) {
     const layer = faded ? el('g', { class: 'faded' }, g) : g;
     if (many) {
       el('circle', { class: 'pin-count-bg', cx: group.x, cy: group.y, r, 'stroke-width': 1.5 * px }, layer);
-      el('text', { class: 'pin-count', x: group.x, y: group.y + 4.3 * px, 'text-anchor': 'middle', 'font-size': 12 * px }, layer)
-        .textContent = String(group.items.length);
+      el('text', { class: 'pin-count', x: group.x, y: group.y + 4.3 * px, 'text-anchor': 'middle', 'font-size': (times && group.items.length > 9 ? 10 : 12) * px }, layer)
+        .textContent = `${times}${group.items.length}`;
     } else {
       drawPin(layer, pin, r / PIN_R);
     }
@@ -417,6 +420,11 @@ function drawPin(parent, pin, s = 1) {
   if (pin.result === 'flash') {
     el('circle', { class: 'pin-halo', cx: pin.x, cy: pin.y, r: (PIN_R + 0.24) * s, stroke: pin.ring }, g);
   }
+  if (pin.number) {
+    numberFace(g, pin, pin.x, pin.y, PIN_R * s);
+    el('circle', { class: 'pin-dot', cx: pin.x, cy: pin.y, r: PIN_R * s, fill: 'none', stroke: pin.ring }, g);
+    return;
+  }
   const dot = { class: 'pin-dot', cx: pin.x, cy: pin.y, r: PIN_R * s };
   el('circle', { ...dot, fill: pin.fill || 'var(--surface-solid)', stroke: pin.ring }, g);
   if (pin.fill2) {   // the ring again on top, so a dashed ring's gaps show each half
@@ -425,13 +433,42 @@ function drawPin(parent, pin, s = 1) {
   }
 }
 
+/** Black or white, whichever reads better on `hex`. */
+const inkOn = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#111111' : '#ffffff';
+};
+
+/**
+ * The face of a number-graded pin of ring radius `r`: hold colour with the number on it. It ends inside
+ * the ring, so the gaps of a dashed ring stay visible on a white hold.
+ */
+function numberFace(parent, { fill, fill2, number }, x, y, r) {
+  const inner = r * 0.8;
+  el('circle', { cx: x, cy: y, r, fill: 'var(--surface-solid)' }, parent);
+  if (fill) el('circle', { cx: x, cy: y, r: inner, fill }, parent);
+  if (fill2) el('path', { d: half(x, y, inner), fill: fill2 }, parent);
+  const ink = fill ? inkOn(fill) : 'var(--text)';
+  const size = r * (number > 9 ? 1.1 : 1.45);
+  el('text', {
+    class: 'pin-number', x, y: y + size * 0.36, 'text-anchor': 'middle', 'font-size': size, fill: ink,
+    // On two colours an outline keeps the number readable on both halves.
+    ...(fill2 ? { stroke: ink === '#ffffff' ? '#111111' : '#ffffff', 'stroke-width': r * 0.28 } : {})
+  }, parent).textContent = String(number);
+}
+
 /**
  * A pin as a small standalone SVG (the sheet's outcome buttons preview the pin they will drop).
  */
-export function pinIcon({ ring, fill, fill2, result }) {
+export function pinIcon({ ring, fill, fill2, number, result }) {
   const svg = el('svg', { viewBox: '-1 -1 2 2', 'aria-hidden': 'true' });
   if (result === 'flash') el('circle', { r: 0.86, fill: 'none', stroke: ring, 'stroke-width': 0.13 }, svg);
   const dot = { r: 0.56, stroke: ring, 'stroke-width': 0.22, ...(result === 'tried' ? { 'stroke-dasharray': '0.3 0.18' } : {}) };
+  if (number) {
+    numberFace(svg, { fill, fill2, number }, 0, 0, 0.56);
+    el('circle', { ...dot, fill: 'none' }, svg);
+    return svg;
+  }
   el('circle', { ...dot, fill: fill || 'var(--surface-solid)' }, svg);
   if (fill2) {
     el('path', { d: half(0, 0, 0.56), fill: fill2 }, svg);
