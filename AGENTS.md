@@ -147,8 +147,9 @@ over weeks and months.
     name): a matched wall keeps its id and history and just takes the new shape (**reshaped**);
     a new code is a **new wall** (`addedOn` = today once the gym has retired walls); a missing code
     is **removed** (retired if it has logged boulders, dropped otherwise). A different gym never
-    matches walls: all used walls are retired, and the old gym's name, grades and floor plan move to `gym.pastGyms`.
-    Loading a gym from there again continues its history in Progress, on new walls.
+    matches walls: the old walls are retired if anything was logged there, and the old gym's name, grades and floor plan move to `gym.pastGyms`.
+    It keeps **all** its walls (an update of the same gym only those with boulders), and loading it again brings
+    them back with the boulders still on them.
   - **Layout updates**: built-in gyms carry a permanent `id` and a `revision`. Loading one stores
     `gym.source = { id, revision }`. When `js/gyms.js` ships a higher revision, Setup shows
     "New <gym> layout · n new walls · n reshaped · n removed" with **Update**, and the Setup tab
@@ -233,7 +234,8 @@ Every mutation builds the next state, writes it, and publishes it only if the wr
 ```
 **Which gym a boulder belongs to** follows from its wall: a wall of an earlier gym has that gym's `gymId`, a wall
 without one is the current gym's (`gym.id`: the built-in id or a generated one). `pastGyms` (optional) holds
-`{ id, name, source, gradeStyle, grades, plan }` (`plan` = `{ cols, rows, outline, zones }`, absent before 0.17.1) for each earlier gym with logged boulders. Read grades through
+`{ id, name, source, gradeStyle, grades, plan, allWalls }` (`allWalls`: false or absent before 0.17.3, when walls
+without boulders were dropped; load adds a built-in gym's again, `completeWalls()`; `plan` = `{ cols, rows, outline, zones }`, absent before 0.17.1) for each earlier gym with logged boulders. Read grades through
 `store.gradeOf(send)`, `gradeList(gymId)` and `allGrades(gymId)`: two gyms may share a grade id. Files from before 0.17
 have none of these; load works them out in memory (`assignGyms()`: built-in gyms by wall code, others together
 as "Earlier gym") and the next change to the gym saves them.

@@ -157,7 +157,7 @@ export function load() {
   else if (Array.isArray(s.value) && s.value.every(validSend)) sends = s.value;
   else corrupt.add(FILES.sends);
 
-  if (g.value && !corrupt.has(FILES.gym)) gym = assignGyms(gym);
+  if (g.value && !corrupt.has(FILES.gym)) gym = completeWalls(assignGyms(gym));
 
   const st = readJson(FILES.settings);
   let savedHolds = false;
@@ -245,7 +245,8 @@ export function gymsOn(date) {
   const climbed = [...new Set(sendsOn(date).map(gymOf).reverse())];
   if (date >= localIso()) return [...new Set([currentId(), ...climbed])];
   if (climbed.length) return climbed;
-  const stood = gym.walls.find((w) => stoodOn(w, date));
+  // Walls of a gym gone back to also stood while another was loaded, so the latest arrival counts.
+  const [stood] = gym.walls.filter((w) => stoodOn(w, date)).sort((a, b) => (b.addedOn || '').localeCompare(a.addedOn || ''));
   return [stood ? gymOfWall(stood.id) : currentId()];
 }
 
@@ -263,6 +264,33 @@ export function gymPlan(id) {
   if (g === gym) return { name: gym.name, ...planOf(gym) };
   const plan = g.plan || BUILT_IN_GYMS.find((b) => isFrom(g, b));
   return { name: g.name, ...planOf(plan || { cols: MIN_GRID, rows: MIN_GRID }) };
+}
+
+/** The walls an earlier gym had when it was left. */
+function lastWalls(g, gymId) {
+  const own = g.walls.filter((w) => w.gymId === gymId);
+  const left = own.map((w) => w.removedOn).sort().at(-1);
+  return own.filter((w) => w.removedOn === left);
+}
+
+/**
+ * Before 0.17.3, leaving a gym dropped its walls without boulders. For a built-in gym they come back from its
+ * layout. Only changes memory, like `assignGyms`, so their ids must come out the same on every load.
+ */
+function completeWalls(g) {
+  const added = [];
+  const pastGyms = g.pastGyms?.map((p) => {
+    const layout = !p.allWalls && BUILT_IN_GYMS.find((b) => isFrom(p, b));
+    const last = layout ? lastWalls(g, p.id) : [];
+    if (!last.length) return p;
+    const have = new Set(last.map(wallKey));
+    const addedOn = last.every((w) => w.addedOn) ? last.map((w) => w.addedOn).sort()[0] : null;
+    added.push(...layout.walls.filter((w) => !have.has(wallKey(w))).map((w) => ({
+      ...w, id: `w_${p.id}_${w.code}_${last[0].removedOn}`, ...(addedOn ? { addedOn } : {}), removedOn: last[0].removedOn, gymId: p.id
+    })));
+    return { ...p, allWalls: true };
+  });
+  return pastGyms ? { ...g, pastGyms, walls: [...g.walls, ...added] } : g;
 }
 
 /** The grade a boulder was logged with, as its own gym has it. */
@@ -459,7 +487,7 @@ export function wallsOn(date, gymId = gymsOn(date)[0]) {
   const used = new Set(sendsOn(date).map((s) => s.wallId));
   // An earlier gym's walls were still there on the day it was left.
   const lastDay = (w) => w.gymId && w.removedOn === date && !(w.addedOn > date);
-  return gym.walls.filter((w) => gymOfWall(w.id) === gymId && (used.has(w.id) || stoodOn(w, date) || lastDay(w)));
+  return gym.walls.filter((w) => (w.gymId || currentId()) === gymId && (used.has(w.id) || stoodOn(w, date) || lastDay(w)));
 }
 
 function newWallDates() {
@@ -669,7 +697,8 @@ export function isFromBuiltIn(builtIn) {
  * wall keeps its id and history and only takes the new shape. Unmatched walls with logged boulders are
  * retired (kept for the history); unused ones are dropped.
  * A different gym takes its place: the old one moves to `pastGyms` with its grades and floor plan if it has logged
- * boulders, and loading a gym from there again continues its history (on new walls).
+ * boulders, and all its walls are retired. Loading a gym from there again brings its walls back, matched the
+ * same way, with the boulders still on them.
  * When the layout includes grades, existing grade IDs matching by name are reused, and any unlisted
  * grades logged at the same gym are kept so history stays intact. The layout also sets colours or numbers,
  * except that a built-in gym climbed at before keeps the style chosen in Setup. Returns the previous state for Undo.
@@ -693,7 +722,7 @@ export function importLayout(layout) {
     grades: gym.grades,
     gradeStyle: gym.gradeStyle
   };
-  const current = new Map(same ? activeWalls().map((w) => [wallKey(w), w]) : []);
+  const current = new Map((same ? activeWalls() : past ? lastWalls(gym, past.id) : []).map((w) => [wallKey(w), w]));
   const matched = new Set();
   let reshaped = 0;
   const pending = layout.walls.map((w) => {
@@ -703,9 +732,11 @@ export function importLayout(layout) {
     if (JSON.stringify(match.points) !== JSON.stringify(w.points)) reshaped++;
     return { w, match };
   });
-  const retiring = activeWalls().filter((w) => !matched.has(w.id) && wallSendCount(w.id) > 0);
+  // A gym left behind keeps all its walls, so its map stays whole; an update only those with boulders.
+  const logged = sends.some((s) => gymOf(s) === leaving);
+  const retiring = activeWalls().filter((w) => !matched.has(w.id) && (same ? wallSendCount(w.id) > 0 : logged));
   const kept = gym.walls
-    .filter((w) => isRetired(w) || retiring.includes(w))
+    .filter((w) => (isRetired(w) && !matched.has(w.id)) || retiring.includes(w))
     .map((w) => (isRetired(w) ? w : { ...w, removedOn: today }))
     .map(({ gymId = leaving, ...w }) => (gymId === id ? w : { ...w, gymId }));
   const dates = kept.length ? { addedOn: today } : {};
@@ -742,17 +773,17 @@ export function importLayout(layout) {
       }
       return { id: `${gStamp}${i}`, ...g };
     });
-    const logged = new Set(sends.filter((s) => gymOf(s) === id).map((s) => s.gradeId));
+    const usedGrades = new Set(sends.filter((s) => gymOf(s) === id).map((s) => s.gradeId));
     const preserved = known.grades.filter((g) => !usedIds.has(g.id)
-      && (logged.has(g.id) || (keepStyle && Boolean(g.number) !== Boolean(layout.gradeNumbers))));
+      && (usedGrades.has(g.id) || (keepStyle && Boolean(g.number) !== Boolean(layout.gradeNumbers))));
     nextGrades = [...mapped, ...preserved];
   }
 
   let pastGyms = gym.pastGyms;
   if (!same) {
     pastGyms = (gym.pastGyms || []).filter((p) => p.id !== id);
-    if (sends.some((s) => gymOf(s) === leaving)) {
-      pastGyms.push({ id: leaving, name: gym.name || null, source: gym.source || null, gradeStyle: gym.gradeStyle, grades: gym.grades, plan: planOf(gym) });
+    if (logged) {
+      pastGyms.push({ id: leaving, name: gym.name || null, source: gym.source || null, gradeStyle: gym.gradeStyle, grades: gym.grades, plan: planOf(gym), allWalls: true });
     }
   }
 
@@ -770,7 +801,7 @@ export function importLayout(layout) {
     ...styleKey(numbers),
     walls: [...kept, ...walls]
   });
-  return { previous, added, reshaped, kept: matched.size, retired: retiring.length };
+  return { previous, added, reshaped, kept: same ? matched.size : 0, retired: retiring.length };
 }
 
 /**

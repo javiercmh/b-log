@@ -175,7 +175,7 @@ test('a layout file round-trips and rejects broken files', () => {
   assert.equal(store.parseLayout(files.get(store.FILES.gym)).walls.length, 1);
 });
 
-test('uploading a layout keeps used walls in the history and can be undone', () => {
+test('uploading another gym keeps all walls of the old one in the history and can be undone', () => {
   const used = store.addWall('Old slab', [[0, 0], [4, 0]]);
   store.addWall('Unused', [[0, 3], [4, 3]]);
   const yesterday = addDays(localIso(), -1);
@@ -183,13 +183,13 @@ test('uploading a layout keeps used walls in the history and can be undone', () 
   const layout = store.parseLayout(JSON.stringify({ cols: 8, rows: 8, walls: [{ name: 'Cave', points: [[1, 1], [1, 5]] }] }));
   const r = store.importLayout(layout);
   assert.equal(r.added, 1);
-  assert.equal(r.retired, 1);
+  assert.equal(r.retired, 2);
   assert.equal(store.gym.cols, 8);
   assert.deepEqual(store.activeWalls().map((w) => w.name), ['Cave']);
-  assert.deepEqual(store.wallsOn(yesterday).map((w) => w.name), ['Old slab']);
+  assert.deepEqual(store.wallsOn(yesterday).map((w) => w.name), ['Old slab', 'Unused']);
   assert.deepEqual(store.wallsOn(localIso()).map((w) => w.name), ['Cave']);
   store.load();
-  assert.deepEqual(store.wallsOn(yesterday).map((w) => w.name), ['Old slab']);
+  assert.deepEqual(store.wallsOn(yesterday).map((w) => w.name), ['Old slab', 'Unused']);
   store.restoreLayout(r.previous);
   assert.deepEqual(store.activeWalls().map((w) => w.name), ['Old slab', 'Unused']);
   assert.equal(store.gym.cols, 12);
@@ -750,10 +750,71 @@ test('a day at two gyms can be shown with either, never with both', () => {
   assert.deepEqual(store.gymsOn(yesterday), ['rocktown']);
   assert.deepEqual(store.gymsOn(localIso()), ['boulder-monkeys', 'rocktown']);
   assert.equal(store.wallsOn(localIso()).length, 11);
-  assert.deepEqual(store.wallsOn(localIso(), 'rocktown').map((w) => w.code), ['2F-1']);
+  assert.equal(store.wallsOn(localIso(), 'rocktown').length, 10);
   log('5', yesterday);
   assert.deepEqual(store.gymsOn(yesterday), ['boulder-monkeys', 'rocktown']);
   assert.ok(store.wallsOn(yesterday).every((w) => !w.gymId));
   assert.ok(store.wallsOn(yesterday, 'rocktown').every((w) => w.gymId === 'rocktown'));
   assert.equal(store.gymName('rocktown'), 'RockTown Kaiserslautern');
+});
+
+const codes = (walls) => walls.map((w) => w.code).sort();
+const allCodes = (id) => codes(BUILT_IN_GYMS.find((g) => g.id === id).walls);
+
+test('an earlier gym keeps all its walls, and going back brings them and their boulders back', () => {
+  store.importLayout(builtIn('rocktown'));
+  const yellow = log('Yellow', addDays(localIso(), -1));
+  const before = store.activeWalls().map((w) => w.id);
+  store.importLayout(builtIn('boulder-monkeys'));
+  assert.deepEqual(codes(store.wallsOn(yellow.date)), allCodes('rocktown'));
+  log('5');
+  for (let i = 0; i < 3; i++) {
+    const r = store.importLayout(builtIn('rocktown'));
+    assert.equal(r.added, 0);
+    store.load();
+    assert.deepEqual(store.activeWalls().map((w) => w.id), before);
+    assert.ok(store.wallsOn(localIso()).some((w) => w.id === yellow.wallId));
+    assert.deepEqual(codes(store.wallsOn(localIso())), allCodes('rocktown'));
+    assert.deepEqual(codes(store.wallsOn(localIso(), 'boulder-monkeys')), allCodes('boulder-monkeys'));
+    store.importLayout(builtIn('boulder-monkeys'));
+    assert.deepEqual(codes(store.wallsOn(localIso())), allCodes('boulder-monkeys'));
+  }
+  assert.equal(store.gym.walls.length, 21);
+});
+
+test('files from before 0.17.3: a built-in gym gets its dropped walls back, the same on every load', () => {
+  store.importLayout(builtIn('rocktown'));
+  const yellow = log('Yellow', addDays(localIso(), -1));
+  store.importLayout(builtIn('boulder-monkeys'));
+  const g = JSON.parse(files.get(store.FILES.gym));
+  delete g.pastGyms[0].allWalls;
+  g.walls = g.walls.filter((w) => !w.gymId || w.id === yellow.wallId);
+  const text = JSON.stringify(g);
+  files.set(store.FILES.gym, text);
+  store.load();
+  assert.equal(files.get(store.FILES.gym), text);
+  assert.deepEqual(codes(store.wallsOn(yellow.date)), allCodes('rocktown'));
+  const other = store.wallsOn(yellow.date).find((w) => w.id !== yellow.wallId);
+  const late = store.addSend({ date: yellow.date, gradeId: yellow.gradeId, wallId: other.id, x: 1, y: 1, result: 'sent' });
+  store.load();
+  assert.equal(store.gymOf(late), 'rocktown');
+  store.setGymName('Mine');   // saved now, so nothing is added twice
+  store.load();
+  store.load();
+  assert.deepEqual(codes(store.wallsOn(yellow.date)), allCodes('rocktown'));
+});
+
+test('a day without boulders shows the gym loaded then, also after going back', () => {
+  const day = (n) => addDays(localIso(), -n);
+  store.importLayout(builtIn('rocktown'));
+  log('Yellow', day(20));
+  store.importLayout(builtIn('boulder-monkeys'));
+  log('5', day(8));
+  store.importLayout(builtIn('rocktown'));
+  // As if Boulder Monkeys had been loaded from 10 to 5 days ago.
+  const g = JSON.parse(files.get(store.FILES.gym));
+  g.walls = g.walls.map((w) => (w.gymId ? { ...w, addedOn: day(10), removedOn: day(5) } : w));
+  files.set(store.FILES.gym, JSON.stringify(g));
+  store.load();
+  assert.deepEqual([15, 7, 3].map((n) => gymOn(day(n))), ['rocktown', 'boulder-monkeys', 'rocktown']);
 });
