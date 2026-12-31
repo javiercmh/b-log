@@ -4,8 +4,8 @@
 import * as store from './store.js';
 import { createMap, pinIcon } from './map.js';
 import { snapToWall, wallExtent, wallLength, distanceAlong, pointAlong, spread } from './geometry.js';
-import { gradeCounts, localIso, addDays, parseIso, isTop, routesOn, routeKey, RESULTS } from './stats.js';
-import { $, h, toast, attempt, namedSwatch, paint } from './dom.js';
+import { NO_GRADE, gradeCounts, localIso, addDays, parseIso, isTop, routesOn, routeKey, RESULTS } from './stats.js';
+import { $, h, toast, attempt, namedSwatch, countSwatch, paint } from './dom.js';
 
 const TOUCH = 22;        // screen pixels: how far from a pin or wall a tap still counts
 const GAP = 0.5;         // grid units: routes are shown at least this far apart along their wall
@@ -105,11 +105,11 @@ function since(date) {
   return days === 1 ? 'the day before' : `${days} days earlier`;
 }
 
-const gradeColor = (id) => store.grade(id)?.color || '#888888';
+const gradeColor = (id) => store.grade(id)?.color || NO_GRADE.color;
 const holdColor = (id) => store.hold(id)?.color || null;
 const holdColor2 = (id) => store.hold(id)?.color2 || null;
-const holdName = (id) => store.hold(id)?.name.toLowerCase() || null;
-const routeName = (s) => [store.grade(s.gradeId)?.name || 'Boulder', holdName(s.holdId)].filter(Boolean).join(' · ');
+const holdsText = (id) => (store.hold(id) ? `${store.hold(id).name} holds` : null);   // null: logged before they were required
+const routeName = (s) => [holdsText(s.holdId), store.grade(s.gradeId)?.name || NO_GRADE.name].filter(Boolean).join(' · ');
 const icon = (s, result) => pinIcon({ ring: gradeColor(s.gradeId), fill: holdColor(s.holdId), fill2: holdColor2(s.holdId), result });
 
 // --- Rendering ---
@@ -204,16 +204,12 @@ function renderMap(walls = store.wallsOn(day)) {
   });
 }
 
+/** Tops per colour on the shown day. Only counts: nothing here can be selected. */
 function renderPalette() {
-  const counts = new Map(gradeCounts(store.sendsOn(day), store.gym.grades)
-    .map((r) => [r.grade.id, r]));
-  const selected = store.selectedGrade();
-  $('palette').replaceChildren(...store.gym.grades.map((g) => {
-    const r = counts.get(g.id);
-    return namedSwatch(g, Boolean(selected && g.id === selected.id), () => {
-      if (attempt(() => store.selectGrade(g.id))) render();
-    }, r ? r.flash + r.sent : 0);
-  }));
+  const counts = new Map(gradeCounts(store.sendsOn(day), [...store.gym.grades, NO_GRADE])
+    .map((r) => [r.grade.id, r.flash + r.sent]));
+  const list = counts.get(null) ? [...store.gym.grades, NO_GRADE] : store.gym.grades;
+  $('palette').replaceChildren(...list.map((g) => countSwatch(g, counts.get(g.id) || 0)));
 }
 
 /** A route with its pin, and Sent / Tried for the shown day. A topped route can be sent again. */
@@ -316,9 +312,9 @@ function aimAt(point, width) {
 }
 
 /** The outcome buttons, each previewing the pin it gives the route. */
-function results(send, choices, onPick) {
+function results(send, choices, onPick, disabled = false) {
   return h('div', { class: 'results compact', style: `grid-template-columns:repeat(${choices.length},1fr)` },
-    ...choices.map(([result, label]) => h('button', { type: 'button', class: 'result', 'data-result': result, onclick: () => onPick(result) },
+    ...choices.map(([result, label]) => h('button', { type: 'button', class: 'result', 'data-result': result, disabled, onclick: () => onPick(result) },
       h('span', { class: 'result-pin' }, icon(send, result)), h('span', { text: label }))));
 }
 
@@ -394,6 +390,8 @@ function markGone(r) {
   if (ok) undoToast('Route taken off the wall', undo);
 }
 
+const difficultyLabel = () => h('span', { class: 'sheet-label' }, 'Difficulty ', h('span', { class: 'muted', text: 'optional' }));
+
 /** Corrections: the route's colours, each day's outcome, or deleting an entry or the whole route. */
 function openEdit(key) {
   const logs = store.sends.filter((s) => routeKey(s) === key).sort((a, b) => a.date.localeCompare(b.date));
@@ -410,12 +408,12 @@ function openEdit(key) {
     undoToast(message, undo);
   };
   sheet('Edit route', routeName(last),
-    h('span', { class: 'sheet-label', text: 'Difficulty' }),
-    h('div', { class: 'swatch-grid', role: 'radiogroup', 'aria-label': 'Difficulty colour' }, ...store.gym.grades.map((g) =>
-      namedSwatch(g, g.id === last.gradeId, () => change(() => store.updateRoutes([key], { gradeId: g.id }))))),
-    h('span', { class: 'sheet-label' }, 'Holds ', h('span', { class: 'muted', text: 'optional' })),
+    h('span', { class: 'sheet-label', text: 'Holds' }),
     h('div', { class: 'swatch-grid', role: 'radiogroup', 'aria-label': 'Hold colour' }, ...store.colours('holds').map((c) =>
-      namedSwatch(c, c.id === last.holdId, () => change(() => store.updateRoutes([key], { holdId: c.id === last.holdId ? null : c.id }))))),
+      namedSwatch(c, c.id === last.holdId, () => change(() => store.updateRoutes([key], { holdId: c.id }))))),
+    difficultyLabel(),
+    h('div', { class: 'swatch-grid', role: 'radiogroup', 'aria-label': 'Difficulty colour' }, ...store.gym.grades.map((g) =>
+      namedSwatch(g, g.id === last.gradeId, () => change(() => store.updateRoutes([key], { gradeId: g.id === last.gradeId ? null : g.id }))))),
     h('div', { class: 'scroll' }, ...[...logs].reverse().map((s) => h('div', { class: 'log-row' },
       h('span', { text: dayLabel(s.date) }),
       h('div', { class: 'row' },
@@ -441,14 +439,14 @@ function placeSheet() {
       type: 'button', class: 'dot-btn', role: 'radio', 'aria-label': c.name, 'aria-checked': String(c.id === current),
       style: `background:${paint(c)}`, onclick: () => { pick(c.id); placeSheet(); renderMap(); }
     })));
-  const tip = h('p', { class: 'muted', text: 'Drag the pin, or tap the wall, to place it exactly.' });
+  const tip = h('p', { class: 'muted', text: placing.holdId ? 'Drag the pin, or tap the wall, to place it exactly.' : 'Pick the hold colour. Drag the pin to move it.' });
   const kicker = `New route${wall?.code ? ` · ${wall.code}` : ''}`;
   sheet(kicker, wall?.name || 'Wall', tip,
-    h('span', { class: 'sheet-label', text: 'Difficulty' }),
-    dots('Difficulty colour', store.gym.grades, placing.gradeId, (id) => { placing.gradeId = id; }),
-    h('span', { class: 'sheet-label' }, 'Holds ', h('span', { class: 'muted', text: 'optional' })),
-    dots('Hold colour', store.colours('holds'), placing.holdId, (id) => { placing.holdId = placing.holdId === id ? null : id; }),
-    results(placing, [['flash', 'Flash'], ['sent', 'Sent'], ['tried', 'Tried']], saveNew));
+    h('span', { class: 'sheet-label', text: 'Holds' }),
+    dots('Hold colour', store.colours('holds'), placing.holdId, (id) => { placing.holdId = id; }),
+    difficultyLabel(),
+    dots('Difficulty colour', store.gym.grades, placing.gradeId, (id) => { placing.gradeId = placing.gradeId === id ? null : id; }),
+    results(placing, [['flash', 'Flash'], ['sent', 'Sent'], ['tried', 'Tried']], saveNew, !placing.holdId));
 }
 
 function startPlacing(next) {
@@ -462,9 +460,8 @@ function startPlacing(next) {
 }
 
 function startNew(spot) {
-  const grade = store.selectedGrade();
-  if (!grade) { toast('Add a colour in Setup first.'); return; }
-  startPlacing({ wallId: spot.wallId, x: spot.x, y: spot.y, gradeId: grade.id, holdId: null });
+  if (!store.colours('holds').length) { toast('Add a hold colour in Setup first.'); return; }
+  startPlacing({ wallId: spot.wallId, x: spot.x, y: spot.y, gradeId: null, holdId: null });
 }
 
 function grabPin(p) {
@@ -515,8 +512,7 @@ function saveNew(result) {
   let send = null;
   if (!attempt(() => { send = store.addSend({ date: day, gradeId, holdId, wallId, x, y, result }); })) return;
   leaveSheet();
-  const holds = holdName(holdId);
-  undoToast(`${store.grade(gradeId)?.name || 'Boulder'} ${RESULT_WORD[result]}${holds ? ` · ${holds} holds` : ''}`,
+  undoToast(`${routeName(send)} · ${RESULT_WORD[result]}`,
     () => store.removeSend(send.id));
 }
 
@@ -557,7 +553,7 @@ function openDay() {
   if (focus) leaveSheet();
   const today = localIso();
   const go = (iso) => { setDay(iso); openDay(); };
-  const rows = gradeCounts(store.sendsOn(day), store.gym.grades);
+  const rows = gradeCounts(store.sendsOn(day), [...store.gym.grades, NO_GRADE]);
   const num = (n) => h('span', { class: n ? 'n' : 'n zero', text: String(n) });
   const sum = (key) => rows.reduce((a, r) => a + r[key], 0);
   const head = h('div', { class: 'sum-row head' }, h('span'), h('span'),

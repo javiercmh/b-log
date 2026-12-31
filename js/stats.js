@@ -2,6 +2,9 @@
 
 export const RESULTS = ['flash', 'sent', 'tried'];
 
+/** Stands in for the difficulty of a boulder without a rating (`gradeId: null`). Never stored in a gym. */
+export const NO_GRADE = { id: null, name: 'No rating', color: '#8b8a84' };
+
 /** A top is a completed boulder: flashed or sent. Every time counts, repeats of a route too. */
 export function isTop(send) {
   return send.result === 'flash' || send.result === 'sent';

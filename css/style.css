@@ -183,16 +183,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Climb palette: stays reachable while scrolling a tall gym map. */
 .palette {
-  display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; justify-content: space-between;
+  display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; justify-content: space-between;
   position: sticky; top: var(--sa-top); z-index: 2; background: var(--bg);
   padding: 8px 6px; margin: 0 -6px;
 }
 .palette::-webkit-scrollbar { display: none; }
-.palette .nsw { flex: 1 0 52px; gap: 5px; border-radius: 14px; }
+.palette .nsw { flex: 1 0 auto; min-width: 46px; max-width: 64px; gap: 5px; border-radius: 14px; }
 .palette .nsw-dot { width: 40px; height: 40px; }
 .palette .nsw-name { font-size: 0.72rem; }
-.palette .nsw[aria-checked="true"] { background: var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
-.palette .nsw[aria-checked="true"] .nsw-dot { box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4.5px var(--text); }
 .count-badge {
   position: absolute; top: -5px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
   background: var(--text); color: var(--bg); font-size: 0.7rem; font-weight: 800; display: flex; align-items: center;
@@ -362,6 +360,7 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 .result > span:last-child { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
 .result small { display: block; font-size: 0.72rem; font-weight: 500; color: var(--muted); }
 .result:active { transform: scale(0.97); }
+.result:disabled { opacity: 0.4; pointer-events: none; }
 .results.compact .result { flex-direction: row; min-height: 52px; padding: 6px; }
 .results.compact .result-pin svg { width: 30px; height: 30px; }
 .dots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; justify-items: center; }
@@ -513,7 +512,7 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 .chart-table th:first-child, .chart-table td:first-child { text-align: left; }
 .chart-table th { color: var(--muted); font-weight: 600; }
 .grade-bars { display: flex; flex-direction: column; gap: 10px; }
-.gb-row { display: grid; grid-template-columns: 74px 1fr 30px; align-items: center; gap: 10px; font-size: 0.88rem; }
+.gb-row { display: grid; grid-template-columns: 86px 1fr 30px; align-items: center; gap: 10px; font-size: 0.88rem; }
 .gb-name { display: flex; align-items: center; gap: 7px; font-weight: 600; min-width: 0; }
 .gb-name .dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--swatch-ring); }
 .gb-track { height: 18px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }

@@ -23,9 +23,12 @@ over weeks and months.
     until it is marked gone, and collects an entry (flash, sent or tried) each time it is logged.
     **Flash is only the first time.** Every send is a top, also on the same day (*✓ Again* /
     *Sent again*). A send after a try on the same day turns that entry into the top.
-  - The palette shows each colour with the number of tops of it logged on the
-    shown day. The selected colour is remembered (`data/settings.json`) and preselects the
-    difficulty of a new route.
+  - The palette shows each difficulty colour with the number of tops of it logged on the
+    shown day, plus **No rating** when an unrated boulder was topped. It only shows counts; nothing in it can be selected.
+  - **Hold colour is required, difficulty is optional** (a new boulder may have no rating yet) and never
+    preselected, so a wrong rating is not saved by accident. Holds come first in the sheets and in route
+    names ("Blue holds · Red", "Blue holds · No rating"). Boulders logged before holds were required may
+    have none; they stay valid and can be logged again.
   - **No filters.** Once something is logged on the shown day, routes not logged that day are
     **faded** (a number only when all of its routes are) over a solid backing, so the wall never
     shows through. Before the first log nothing is faded.
@@ -43,7 +46,7 @@ over weeks and months.
   - **Side by side**: two routes are never on top of each other. On screen, routes on one wall are
     spread along it at least 0.5 grid units apart (`spread()` in `geometry.js`), never away from
     the wall, so zooming in always splits a number. Saved `x`/`y` are not changed by this.
-  - Pins: centre = hold colour (split for two colours, empty if none recorded), ring = difficulty colour. Solid ring =
+  - Pins: centre = hold colour (split for two colours, empty if none recorded), ring = difficulty colour (grey without a rating). Solid ring =
     sent, extra outer halo = flash, dashed ring = tried. Routes topped before the shown day are drawn
     smaller.
   - **Tapping**: near a pin selects its route. Near a number zooms in until it splits, for a second
@@ -56,10 +59,10 @@ over weeks and months.
     before the first tap, a number's included. Panning and pinching keep the selection. **Drag the
     pin** to move the route (a second finger cancels the drag): saved on release, with **Undo** in the sheet.
   - **New route**: the map zooms onto the spot above a sheet that does not block it. Drag the pin or
-    tap a wall to place it, choose difficulty, optional hold colour (tap again to clear) and
-    **Flash / Sent / Tried**, which saves and shows an Undo toast.
+    tap a wall to place it, choose the hold colour, optionally the difficulty (tap again to clear) and
+    **Flash / Sent / Tried**, which saves and shows an Undo toast. The three are disabled until a hold colour is picked.
   - **Route sheet**: its history, **Sent it / Sent again** and **Tried** for the shown day, **Edit**
-    (difficulty, holds, each day's outcome, delete an entry or the whole route), **+ New here** and **Gone** (today only; history is kept).
+    (holds, difficulty, each day's outcome, delete an entry or the whole route), **+ New here** and **Gone** (today only; history is kept).
   - **Wall reset** (today only, from the open wall): its routes are preselected as gone, except those logged today; untick
     any that stayed up. History is kept and Undo is offered. A wall whose logged routes are all gone
     shows **NEW** on its label.
@@ -79,9 +82,10 @@ over weeks and months.
   Below it, Weeks (last 12, Monday start) or Months (last 12). Tiles compare the range with
   the 12 periods before it: sessions (days with any logged boulder) and tops with a ▲/▼ change,
   flash rate (flashes ÷ first-time tops, i.e. the first top of each route, with both counts),
-  and hardest colour topped (by grade order, with the previous range's when it differs). A stacked bar chart of tops per period, coloured by
+  and hardest colour topped (by grade order, unrated boulders ignored, with the previous range's when it differs). A stacked bar chart of tops per period, coloured by
   grade, with whole-number axis ticks, a legend, tap-for-details and a table view. **Tops by
-  colour**: one bar per colour (hardest first), bar length = tops, solid part = flashes.
+  colour**: one bar per colour (hardest first), bar length = tops, solid part = flashes. Unrated boulders
+  count everywhere as **No rating** (`NO_GRADE` in `stats.js`, listed after the easiest).
 - **Setup** is a list of rows that open sub-pages (‹ Setup goes back; the Setup tab always opens
   the list). Groups: **Your gym** (things that belong to one gym), **All gyms**, **App**.
   - **No gym loaded** (fresh install): "Your gym" is a single **+ Add your gym** card, and the
@@ -215,7 +219,8 @@ never reused; names can change freely.
    "routeId": "s_…", "goneOn": "2026-12-01" }]
 ```
 `date` is the **local** day (`YYYY-MM-DD`; never `toISOString()`, which is UTC). `result` is
-`flash`, `sent` or `tried`. `holdId` is optional (`null` or absent when not recorded).
+`flash`, `sent` or `tried`. `gradeId` is `null` without a rating (since 0.15; older versions report such a file as
+damaged). `holdId` is `null` or absent only in boulders logged before it was required.
 `routeId` (optional) is the `id` of the route's first send; absent means this send is that route's
 first, so files from before 0.10 load unchanged, each send as its own route. `goneOn` (optional) is
 the day the route left the wall. A route's sends share `gradeId`, `holdId`, `wallId`, `x` and `y`:
@@ -235,13 +240,13 @@ points per wall inside the grid, an optional name (trimmed, up to 60 characters)
 
 ### `data/settings.json`
 ```json
-{ "version": 1, "selectedGradeId": "g_red", "theme": "system",
+{ "version": 1, "theme": "system",
   "holds": [{ "id": "h_blue", "name": "Blue", "color": "#2563eb" }] }
 ```
 `theme` is `system`, `light` or `dark` (anything else loads as `system`). `holds` are the
 app-wide hold colours in swatch order (absent = the 12 defaults); a two-colour hold also has
 `color2`; a send's `holdId` refers to them.
-An invalid `holds` list marks the file as damaged.
+A `selectedGradeId` left by a version before 0.15 is ignored. An invalid `holds` list marks the file as damaged.
 
 The repository copies of these files are the empty seeds shipped to new installs. Never commit
 real climbing data.

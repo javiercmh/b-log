@@ -6,7 +6,7 @@ grades, and tap the wall where you just climbed to log it as a flash, a send or 
 colour of its holds so you know which route it was.
 
 - **Climb**: the routes you logged stay on the map until their wall is reset. Tap a wall to add one,
-  tap a route to log it again. Pinch to zoom, or tap a wall's label to open it. The calendar button
+  pick its hold colour and, if it has a rating, its difficulty; tap a route to log it again. Pinch to zoom, or tap a wall's label to open it. The calendar button
   switches days and counts flashes, sends and tries per colour.
 - **Progress**: how often you climb (the last 7 days and days per week), tops per week or month as a stacked chart by colour, sessions, flashes and your
   hardest colour.

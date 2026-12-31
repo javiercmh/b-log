@@ -79,15 +79,28 @@ test('remove and restore keep the send position in the list', () => {
   assert.deepEqual(store.sends.map((s) => s.id), [a.id, b.id]);
 });
 
-test('grades reorder and the selected colour persists', () => {
+test('grades reorder and the order persists', () => {
   store.moveColour('grades', 'g_red', -1);
-  assert.deepEqual(store.gym.grades.map((g) => g.id).slice(2, 4), ['g_red', 'g_blue']);
-  store.selectGrade('g_red');
   store.load();
-  assert.equal(store.selectedGrade().id, 'g_red');
+  assert.deepEqual(store.gym.grades.map((g) => g.id).slice(2, 4), ['g_red', 'g_blue']);
 });
 
-test('hold colour is optional, saved with the send, and guarded against deletion', () => {
+test('a boulder without a rating is saved, can be rated later for its whole history, and cleared again', () => {
+  const w = store.addWall('Slab', [[0, 0], [4, 0]]);
+  const base = { holdId: 'h_blue', wallId: w.id, x: 1, y: 0 };
+  const a = store.addSend({ ...base, date: '2026-11-24', result: 'tried' });
+  store.addSend({ ...base, date: '2026-11-25', gradeId: a.gradeId, result: 'sent', routeId: a.id });
+  store.load();
+  assert.equal(store.corrupt.size, 0);
+  assert.deepEqual(store.sends.map((s) => s.gradeId), [null, null]);
+  const undo = store.updateRoutes([a.id], { gradeId: 'g_red' });
+  assert.deepEqual(store.sends.map((s) => s.gradeId), ['g_red', 'g_red']);
+  undo();
+  store.load();
+  assert.deepEqual(store.sends.map((s) => s.gradeId), [null, null]);
+});
+
+test('hold colour is saved with the send, may be missing in older logs, and guarded against deletion', () => {
   assert.equal(store.colours('holds').length, 12);
   const w = store.addWall('Slab', [[0, 0], [4, 0]]);
   const a = store.addSend({ date: '2026-11-24', gradeId: 'g_red', holdId: 'h_blue', wallId: w.id, x: 1, y: 0, result: 'sent' });

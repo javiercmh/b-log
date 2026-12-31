@@ -1,7 +1,7 @@
 {
   "name": "B-log",
   "short_name": "B-log",
-  "version": "0.13.3",
+  "version": "0.15.0",
   "templateVersion": 3,
   "description": "Boulder logbook: load your gym's map, tap a wall to log a send by colour, and track your progress",
   "author": "Javier Melo",
@@ -75,7 +75,7 @@
     "seedDefaults": {
       "data/gym.json": {"version": 1, "cols": 12, "rows": 16, "walls": [], "grades": [{"id": "g_yellow", "name": "Yellow", "color": "#facc15"}, {"id": "g_green", "name": "Green", "color": "#22c55e"}, {"id": "g_blue", "name": "Blue", "color": "#3b82f6"}, {"id": "g_red", "name": "Red", "color": "#ef4444"}, {"id": "g_black", "name": "Black", "color": "#1f2937"}]},
       "data/sends.json": [],
-      "data/settings.json": {"version": 1, "selectedGradeId": null}
+      "data/settings.json": {"version": 1}
     }
   },
   "icons": [

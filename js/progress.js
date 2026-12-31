@@ -3,7 +3,7 @@
 // legend, per-bar details and the table view always carry the grade names as well.
 
 import * as store from './store.js';
-import { topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart, frequency, isTop } from './stats.js';
+import { NO_GRADE, topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart, frequency, isTop } from './stats.js';
 import { $, h } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -59,7 +59,8 @@ function periodsBefore(start, count) {
 
 export function render() {
   const today = localIso();
-  const grades = store.gym.grades;
+  const rated = store.gym.grades;
+  const grades = [NO_GRADE, ...rated];   // boulders without a rating count too, below the easiest
   const buckets = topBuckets(store.sends, period, COUNT, today);
   const from = buckets[0].start;
   const keyOf = period === 'month' ? monthStart : weekStart;
@@ -73,7 +74,7 @@ export function render() {
     : 'Last 12 weeks, compared with the 12 before';
   renderFrequency(grades, today);
   const firsts = firstTopIds(store.sends);
-  renderTiles(summary(inRange, grades, firsts), summary(before, grades, firsts));
+  renderTiles(summary(inRange, rated, firsts), summary(before, rated, firsts));
   renderGradeBars(inRange, grades);
   renderChart(buckets, grades);
   renderLegend(buckets, grades);

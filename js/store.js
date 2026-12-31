@@ -39,7 +39,7 @@ function defaultHolds() {
 }
 
 export const THEMES = ['system', 'light', 'dark'];
-export const DEFAULT_SETTINGS = { version: 1, selectedGradeId: null, theme: 'system', holds: defaultHolds() };
+export const DEFAULT_SETTINGS = { version: 1, theme: 'system', holds: defaultHolds() };
 
 export const MIN_GRID = 4;
 export const MAX_GRID = 100;
@@ -119,7 +119,7 @@ function validSource(s) {
 
 export function validSend(s) {
   return s && typeof s.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date)
-    && typeof s.gradeId === 'string' && typeof s.wallId === 'string'
+    && (s.gradeId === null || typeof s.gradeId === 'string') && typeof s.wallId === 'string'
     && isNum(s.x) && isNum(s.y) && RESULTS.includes(s.result)
     && (s.holdId === undefined || s.holdId === null || typeof s.holdId === 'string')
     && (s.routeId === undefined || typeof s.routeId === 'string')
@@ -193,15 +193,7 @@ export function hold(id) { return (id && settings.holds.find((h) => h.id === id)
 export function wall(id) { return gym.walls.find((w) => w.id === id) || null; }
 export function sendsOn(date) { return sends.filter((s) => s.date === date); }
 
-export function selectedGrade() {
-  return grade(settings.selectedGradeId) || gym.grades[0] || null;
-}
-
 // --- Settings ---
-
-export function selectGrade(id) {
-  commitSettings({ ...settings, selectedGradeId: id });
-}
 
 /** 'system' follows the phone; 'light' and 'dark' override it. */
 export function setTheme(theme) {
@@ -211,8 +203,8 @@ export function setTheme(theme) {
 
 // --- Sends ---
 
-/** `routeId` logs another day on a route that is already on the wall. */
-export function addSend({ date, gradeId, holdId = null, wallId, x, y, result, routeId }) {
+/** No `gradeId` = no rating yet. `routeId` logs another day on a route that is already on the wall. */
+export function addSend({ date, gradeId = null, holdId = null, wallId, x, y, result, routeId }) {
   const send = { id: uid('s'), date, gradeId, holdId, wallId, x, y, result, createdAt: Date.now(), ...(routeId ? { routeId } : {}) };
   commitSends([...sends, send]);
   return send;

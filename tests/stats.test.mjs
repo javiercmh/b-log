@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeCounts, topBuckets, summary, weekStart, addDays, frequency } from '../js/stats.js';
+import { NO_GRADE, gradeCounts, topBuckets, summary, weekStart, addDays, frequency } from '../js/stats.js';
 
 const grades = [{ id: 'y', name: 'Yellow' }, { id: 'b', name: 'Blue' }, { id: 'r', name: 'Red' }];
 const s = (date, gradeId, result) => ({ date, gradeId, result });
@@ -33,6 +33,18 @@ test('summary finds the hardest top by grade order, ignoring tries', () => {
   const out = summary([s('2026-11-24', 'b', 'sent'), s('2026-11-24', 'r', 'tried'), s('2026-11-20', 'y', 'flash')], grades);
   assert.deepEqual({ ...out, hardest: out.hardest.id }, { sessions: 2, tops: 2, firstTops: 2, flashes: 1, hardest: 'b' });
   assert.equal(summary([], grades).hardest, null);
+});
+
+test('boulders without a rating count as tops but never as the hardest', () => {
+  const sends = [s('2026-11-24', null, 'flash'), s('2026-11-24', null, 'tried'), s('2026-11-24', 'y', 'sent')];
+  assert.deepEqual(gradeCounts(sends, [NO_GRADE, ...grades]).map((r) => [r.grade.name, r.flash, r.sent, r.tried]),
+    [['No rating', 1, 0, 1], ['Yellow', 0, 1, 0]]);
+  const [week] = topBuckets(sends, 'week', 1, '2026-11-24');
+  assert.equal(week.total, 2);
+  assert.equal(week.byGrade[NO_GRADE.id], 1);
+  const out = summary(sends, grades);
+  assert.deepEqual([out.tops, out.flashes, out.hardest.id], [2, 1, 'y']);
+  assert.equal(summary([s('2026-11-24', null, 'sent')], grades).hardest, null);
 });
 
 test('chart axis uses whole-number ticks that fit the data', async () => {

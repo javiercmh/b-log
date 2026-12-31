@@ -55,19 +55,29 @@ export function attempt(fn) {
 /** CSS background of a colour: split diagonally for a two-colour hold. */
 export const paint = (c) => (c.color2 ? `linear-gradient(135deg, ${c.color} 50%, ${c.color2} 50%)` : c.color);
 
-/** A colour as a dot with its name below; `badge` (a number) shows a count on the dot. */
-export function namedSwatch(colour, checked, onClick, badge = 0) {
+/** A colour as a dot with its name below, to choose it. */
+export function namedSwatch(colour, checked, onClick) {
   return h('button', {
     type: 'button',
     class: 'nsw',
     role: 'radio',
     'aria-checked': String(checked),
-    'aria-label': badge ? `${colour.name}, ${badge} topped` : colour.name,
+    'aria-label': colour.name,
     onclick: onClick
-  },
-  h('span', { class: 'nsw-dot', style: `background:${paint(colour)}` },
-    badge ? h('span', { class: 'count-badge', 'aria-hidden': 'true', text: String(badge) }) : null),
-  h('span', { class: 'nsw-name', 'aria-hidden': 'true', text: colour.name }));
+  }, ...swatchParts(colour));
+}
+
+/** The same dot and name to read only, with the number of tops as a badge. */
+export function countSwatch(colour, count) {
+  return h('div', { class: 'nsw', role: 'img', 'aria-label': `${colour.name}, ${count} topped` }, ...swatchParts(colour, count));
+}
+
+function swatchParts(colour, badge = 0) {
+  return [
+    h('span', { class: 'nsw-dot', style: `background:${paint(colour)}` },
+      badge ? h('span', { class: 'count-badge', 'aria-hidden': 'true', text: String(badge) }) : null),
+    h('span', { class: 'nsw-name', 'aria-hidden': 'true', text: colour.name })
+  ];
 }
 
 /** 'system' follows the phone's light/dark mode; 'light' and 'dark' force it (see style.css). */
