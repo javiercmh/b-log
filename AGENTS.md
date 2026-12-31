@@ -47,17 +47,17 @@ over weeks and months.
     spread along it at least 0.5 grid units apart (`spread()` in `geometry.js`), never away from
     the wall, so zooming in always splits a number. Saved `x`/`y` are not changed by this.
   - Pins: centre = hold colour (split for two colours, empty if none recorded), ring = difficulty colour (grey without a rating). Solid ring =
-    sent, extra outer halo = flash, dashed ring = tried. Routes topped before the shown day are drawn
+    sent, **⚡ badge** = flash, dashed ring = tried. Routes topped before the shown day are drawn
     smaller.
   - **Number grades** (a gym that marks boulders 1–9, say): palette and sheets show neutral circles with
-    the number, and a pin is the hold colour with the number on it inside a **neutral ring**; result shapes
+    the number, and a pin is the hold colour with the number on it inside a **thin neutral ring** (a hairline: its colour says nothing); result shapes
     are the same. Without a rating the ring is grey with no number, and the palette shows **–**. A number of merged pins then reads **×3**, so it is never taken for a grade.
   - **Tapping**: near a pin selects its route. Near a number zooms in until it splits, for a second
     tap on the wanted pin (routes no zoom can split are listed with **Sent / Tried** and **+ New
     route here**). On empty wall it starts a new route; far from any wall only shows a hint. A **wall
     label** zooms onto that wall and lists its routes; the palette makes room while it is open.
   - **Selected route** (also from the wall list): the map zooms in, the pin is highlighted and centred
-    above the route sheet, which does not block the map. **✕**, Android Back, logging, **Gone** or a
+    above the route sheet, which does not block the map. **✕**, Android Back, logging, removing or a
     tap anywhere but that pin (another pin too: no switching in one tap) return to the view from
     before the first tap, a number's included. Panning and pinching keep the selection. **Drag the
     pin** to move the route (a second finger cancels the drag): saved on release, with **Undo** in the sheet.
@@ -65,7 +65,9 @@ over weeks and months.
     tap a wall to place it, choose the hold colour, optionally the difficulty (tap again to clear) and
     **Flash / Sent / Tried**, which saves and shows an Undo toast. The three are disabled until a hold colour is picked.
   - **Route sheet**: its history, **Sent it / Sent again** and **Tried** for the shown day, **Edit**
-    (holds, difficulty, each day's outcome, delete an entry or the whole route), **+ New here** and **Gone** (today only; history is kept).
+    (holds, difficulty, each day's outcome, delete an entry) and **Remove**, which asks why: **It's off the wall** (today only; leaves the map, history is
+    kept) or **I logged it by mistake** (deletes the route with its entries), each with Undo. Back or **Keep it**
+    returns to the route sheet. A second route right next to a pin is added on free wall and dragged over.
   - **Wall reset** (today only, from the open wall): its routes are preselected as gone, except those logged today; untick
     any that stayed up. History is kept and Undo is offered. A wall whose logged routes are all gone
     shows **NEW** on its label.
@@ -287,7 +289,7 @@ real climbing data.
   reworking a rarely used option is not major. Docs-only or tooling-only changes don't bump.
 - Chart colours are the gym's own difficulty colours (identity is fixed by the gym; shades of the accent for numbers), so the
   chart always pairs them with names: legend, tap details and the table view. Results are told
-  apart by shape (halo = flash, solid ring = sent, dashed ring = tried), never by colour alone.
+  apart by shape (⚡ badge = flash, solid ring = sent, dashed ring = tried), never by colour alone.
 - UI language is English. No `alert()`/`confirm()`; use the toast and inline hints.
 - **Built-in gym changes**: bump the gym's `revision` in `js/gyms.js` whenever its layout changes,
   so installs offer the update. Never change a gym's `id`, and keep a wall's `code` when you

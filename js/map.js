@@ -17,7 +17,6 @@ const SPLIT_PX = 36;     // how far apart a tapped number's closest pins are put
 const LABEL_PX = 20;     // wall labels, at every zoom
 const MIN_VIEW = 4;      // grid units across at full zoom: enough to split routes standing side by side
 const ZOOM_MS = 300;     // a zoom the app makes itself; pan and pinch follow the fingers
-export const PIN_R = 0.5;
 export const mapScale = (cols) => Math.max(1, cols / 13);
 /**
  * How much bigger pins and numbers are drawn at `unit` screen pixels per grid unit. It grows with
@@ -369,13 +368,13 @@ function drawPins(svg, view, groups, unit) {
   for (const group of groups) {
     const [pin] = group.items;
     const many = group.items.length > 1;
-    const r = (many ? 11 : pin.small ? 6.5 : 8.5) * px;
+    const r = (many ? 11 : pin.small ? 7.8 : 10.2) * px;
     // A number or a pin steps back only when everything in it does. Its backing stays solid, so
     // the wall never shows through.
     const faded = group.items.every((p) => p.faded);
     if (faded) {
-      const rim = many ? r : r / PIN_R * rimRadius(pin);
-      el('circle', { class: 'pin-back', cx: group.x, cy: group.y, r: rim }, g);
+      el('circle', { class: 'pin-back', cx: group.x, cy: group.y, r: many ? r : r * RIM }, g);
+      if (!many && pin.result === 'flash') el('circle', { class: 'pin-back', ...badgeAt(group.x, group.y, r) }, g);
     }
     const layer = faded ? el('g', { class: 'faded' }, g) : g;
     if (many) {
@@ -383,12 +382,12 @@ function drawPins(svg, view, groups, unit) {
       el('text', { class: 'pin-count', x: group.x, y: group.y + 4.3 * px, 'text-anchor': 'middle', 'font-size': (times && group.items.length > 9 ? 10 : 12) * px }, layer)
         .textContent = `${times}${group.items.length}`;
     } else {
-      drawPin(layer, pin, r / PIN_R);
+      drawPin(layer, pin, r);
     }
   }
   if (view.aim) {
     el('circle', { class: 'pin-aim', cx: view.aim.x, cy: view.aim.y, r: 19 * px, 'stroke-width': 2.5 * px }, g);
-    drawPin(g, { result: 'sent', ...view.aim }, 10 * px / PIN_R);
+    drawPin(g, { result: 'sent', ...view.aim }, 12 * px);
   }
 }
 
@@ -406,31 +405,45 @@ const half = (x, y, r) => {
   return `M${x + c} ${y - c}A${r} ${r} 0 0 1 ${x - c} ${y + c}Z`;
 };
 
-const rimRadius = (pin) => PIN_R + (pin.result === 'flash' ? 0.3 : 0.12);
+const RIM = 1.1;   // backing around a pin, relative to its radius: keeps it readable on any floor
+
+/** A pin on the map, of outer radius `r`. */
+function drawPin(parent, pin, r) {
+  const g = el('g', { class: `pin pin-${pin.result}` }, parent);
+  el('circle', { class: 'pin-back', cx: pin.x, cy: pin.y, r: r * RIM }, g);
+  pinFace(g, pin, pin.x, pin.y, r);
+}
 
 /**
- * Centre = hold colour (split for two-colour holds, empty when none was recorded), ring = difficulty colour.
- * Shape carries the result so colour is never the only cue: solid ring = sent,
- * extra outer halo = flash, dashed ring = tried. A light rim keeps pins readable on any floor.
+ * Centre = hold colour (split for two-colour holds, empty when none was recorded), ring = difficulty colour;
+ * a hairline when the difficulty is a number, because that ring is neutral and says nothing by its colour.
+ * Shape carries the result so colour is never the only cue: solid ring = sent, ⚡ badge = flash,
+ * dashed ring = tried (with a gap to the centre, so the dashes stay visible on any hold colour).
  */
-function drawPin(parent, pin, s = 1) {
-  const g = el('g', { class: `pin pin-${pin.result}` }, parent);
-  g.style.setProperty('--s', s);   // stroke widths follow this pin's size
-  el('circle', { class: 'pin-rim', cx: pin.x, cy: pin.y + 0.06 * s, r: rimRadius(pin) * s }, g);
-  if (pin.result === 'flash') {
-    el('circle', { class: 'pin-halo', cx: pin.x, cy: pin.y, r: (PIN_R + 0.24) * s, stroke: pin.ring }, g);
-  }
-  if (pin.number) {
-    numberFace(g, pin, pin.x, pin.y, PIN_R * s);
-    el('circle', { class: 'pin-dot', cx: pin.x, cy: pin.y, r: PIN_R * s, fill: 'none', stroke: pin.ring }, g);
-    return;
-  }
-  const dot = { class: 'pin-dot', cx: pin.x, cy: pin.y, r: PIN_R * s };
-  el('circle', { ...dot, fill: pin.fill || 'var(--surface-solid)', stroke: pin.ring }, g);
-  if (pin.fill2) {   // the ring again on top, so a dashed ring's gaps show each half
-    el('path', { d: half(pin.x, pin.y, PIN_R * s), fill: pin.fill2 }, g);
-    el('circle', { ...dot, fill: 'none', stroke: pin.ring }, g);
-  }
+function pinFace(parent, { ring, fill, fill2, number, result }, x, y, r) {
+  const tried = result === 'tried';
+  const width = r * (number ? 0.12 : 0.26);
+  const inner = r - width * (tried ? 1 : 0.9) - (tried ? r * 0.1 : 0);
+  el('circle', { cx: x, cy: y, r: inner, fill: fill || 'var(--surface-solid)' }, parent);
+  if (fill2) el('path', { d: half(x, y, inner), fill: fill2 }, parent);
+  const mid = r - width / 2;
+  const dash = (2 * Math.PI * mid) / 9;
+  el('circle', {
+    class: 'pin-ring', cx: x, cy: y, r: mid, stroke: ring, 'stroke-width': width,
+    ...(tried ? { 'stroke-dasharray': `${dash * 0.62} ${dash * 0.38}` } : {})
+  }, parent);
+  if (number) pinNumber(parent, { fill, fill2, number }, x, y, r);
+  if (result === 'flash') flashBadge(parent, badgeAt(x, y, r));
+}
+
+/** Where the ⚡ badge of a pin of radius `r` sits: its upper right edge. */
+const badgeAt = (x, y, r) => ({ cx: x + r * 0.82, cy: y - r * 0.82, r: r * 0.6 });
+
+function flashBadge(parent, { cx, cy, r }) {
+  const disc = r * 0.85;
+  el('circle', { class: 'pin-back', cx, cy, r }, parent);
+  el('circle', { class: 'flash-disc', cx, cy, r: disc }, parent);
+  el('path', { class: 'flash-bolt', d: 'M.18-.72-.46.12H-.04L-.18.72.46-.12H.04Z', transform: `translate(${cx} ${cy}) scale(${disc})` }, parent);
 }
 
 /** Black or white, whichever reads better on `hex`. */
@@ -439,41 +452,30 @@ const inkOn = (hex) => {
   return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#111111' : '#ffffff';
 };
 
-/**
- * The face of a number-graded pin of ring radius `r`: hold colour with the number on it. It ends inside
- * the ring, so the gaps of a dashed ring stay visible on a white hold.
- */
-function numberFace(parent, { fill, fill2, number }, x, y, r) {
-  const inner = r * 0.8;
-  el('circle', { cx: x, cy: y, r, fill: 'var(--surface-solid)' }, parent);
-  if (fill) el('circle', { cx: x, cy: y, r: inner, fill }, parent);
-  if (fill2) el('path', { d: half(x, y, inner), fill: fill2 }, parent);
+/** The difficulty number on a pin of radius `r`. */
+function pinNumber(parent, { fill, fill2, number }, x, y, r) {
   const ink = fill ? inkOn(fill) : 'var(--text)';
-  const size = r * (number > 9 ? 1.1 : 1.45);
+  const size = r * (number > 9 ? 1 : 1.3);
   el('text', {
     class: 'pin-number', x, y: y + size * 0.36, 'text-anchor': 'middle', 'font-size': size, fill: ink,
     // On two colours an outline keeps the number readable on both halves.
-    ...(fill2 ? { stroke: ink === '#ffffff' ? '#111111' : '#ffffff', 'stroke-width': r * 0.28 } : {})
+    ...(fill2 ? { stroke: ink === '#ffffff' ? '#111111' : '#ffffff', 'stroke-width': r * 0.22 } : {})
   }, parent).textContent = String(number);
 }
 
 /**
  * A pin as a small standalone SVG (the sheet's outcome buttons preview the pin they will drop).
  */
-export function pinIcon({ ring, fill, fill2, number, result }) {
+export function pinIcon(pin) {
   const svg = el('svg', { viewBox: '-1 -1 2 2', 'aria-hidden': 'true' });
-  if (result === 'flash') el('circle', { r: 0.86, fill: 'none', stroke: ring, 'stroke-width': 0.13 }, svg);
-  const dot = { r: 0.56, stroke: ring, 'stroke-width': 0.22, ...(result === 'tried' ? { 'stroke-dasharray': '0.3 0.18' } : {}) };
-  if (number) {
-    numberFace(svg, { fill, fill2, number }, 0, 0, 0.56);
-    el('circle', { ...dot, fill: 'none' }, svg);
-    return svg;
-  }
-  el('circle', { ...dot, fill: fill || 'var(--surface-solid)' }, svg);
-  if (fill2) {
-    el('path', { d: half(0, 0, 0.56), fill: fill2 }, svg);
-    el('circle', { ...dot, fill: 'none' }, svg);
-  }
+  pinFace(svg, pin, 0, 0, 0.68);
+  return svg;
+}
+
+/** The ⚡ badge alone, as the sign for flashes. */
+export function flashIcon() {
+  const svg = el('svg', { class: 'sym-flash', viewBox: '-1 -1 2 2', 'aria-hidden': 'true' });
+  flashBadge(svg, { cx: 0, cy: 0, r: 1 / 0.85 });
   return svg;
 }
 

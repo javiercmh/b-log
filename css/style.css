@@ -256,10 +256,9 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 .wall-badge-bg { fill: var(--surface-solid); stroke: var(--wall); stroke-width: calc(0.08 * var(--s, 1)); }
 .wall-badge-text { font-size: calc(0.5px * var(--s, 1)); font-weight: 800; fill: var(--text); pointer-events: none; }
 
-.pin-rim { fill: var(--surface-solid); filter: drop-shadow(0 0 calc(0.12px * var(--s, 1)) rgba(0, 0, 0, 0.45)); }
-.pin-dot { stroke-width: calc(0.2 * var(--s, 1)); }
-.pin-tried .pin-dot { stroke-dasharray: calc(0.3 * var(--s, 1)) calc(0.18 * var(--s, 1)); }
-.pin-halo { fill: none; stroke-width: calc(0.14 * var(--s, 1)); }
+.pin-ring { fill: none; }
+.flash-disc { fill: var(--text); }
+.flash-bolt { fill: var(--surface-solid); }
 
 /* Map legend (floor zones + walls) */
 .map-legend { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
@@ -281,11 +280,10 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 /* Result symbols (shape, not colour, tells flash/sent/tried apart). */
 .sym { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; background: var(--text); }
 .sym-tried { background: transparent; border: 2px dashed var(--text); }
-.sym-flash { box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 3.5px var(--text); }
+.sym-flash { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
 .legend-inline { font-size: 0.75rem; color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
 .legend-inline .sym { width: 9px; height: 9px; background: var(--muted); margin-right: 2px; }
 .legend-inline .sym-tried { background: transparent; border: 1.5px dashed var(--muted); }
-.legend-inline .sym-flash { box-shadow: 0 0 0 1.5px var(--surface-solid), 0 0 0 2.5px var(--muted); }
 
 /* --- Summary --- */
 .summary { display: flex; flex-direction: column; gap: 2px; }
@@ -614,3 +612,14 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 .stepper { display: flex; align-items: center; gap: 12px; }
 .stepper output { min-width: 1.6em; text-align: center; font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 #grade-style { margin-bottom: 14px; }
+
+/* Route sheet: Edit and Remove, and the reasons to remove. */
+.row-even .btn { flex: 1; }
+.line-icon { width: 22px; height: 22px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.reasons { border: 1.5px solid var(--border); border-radius: 14px; overflow: hidden; flex: 0 0 auto; }
+.reason { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 8px 14px; border: none; background: none; text-align: left; }
+.reason + .reason { border-top: 1px solid var(--border); }
+.reason:active { background: var(--surface-2); }
+.reason b, .reason small { display: block; }
+.reason small { margin-top: 1px; color: var(--muted); font-size: 0.78rem; font-weight: 500; }
+#route-delete { color: var(--danger); }

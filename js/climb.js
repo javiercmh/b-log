@@ -2,10 +2,10 @@
 // placing and moving pins, wall resets and the day summary.
 
 import * as store from './store.js';
-import { createMap, pinIcon } from './map.js';
+import { createMap, pinIcon, flashIcon } from './map.js';
 import { snapToWall, wallExtent, wallLength, distanceAlong, pointAlong, spread } from './geometry.js';
 import { NO_GRADE, gradeCounts, localIso, addDays, parseIso, isTop, routesOn, routeKey, RESULTS } from './stats.js';
-import { $, h, toast, attempt, namedSwatch, countSwatch, gradeLabel, paint } from './dom.js';
+import { $, h, toast, attempt, namedSwatch, countSwatch, gradeLabel, lineIcon, paint } from './dom.js';
 
 const TOUCH = 22;        // screen pixels: how far from a pin or wall a tap still counts
 const GAP = 0.5;         // grid units: routes are shown at least this far apart along their wall
@@ -18,7 +18,7 @@ let day = localIso();
 let followToday = true;  // keeps showing "today" when the app is reopened on a later day
 let openWall = null;     // id of the wall zoomed into, with its route list
 let placing = null;      // { wallId, x, y, gradeId, holdId } while a new pin is placed
-let focus = null;        // { key | null, drag, undo } after tapping a pin, or a number (key null)
+let focus = null;        // { key | null, drag, undo, removing } after tapping a pin, or a number (key null)
 let back = null;         // the view before that, to return to
 let sheetWanted = false; // false once the code closes the sheet itself
 let map = null;
@@ -64,6 +64,7 @@ export function canGoBack() {
 
 /** Leaves the sheet or the selected pin first, then the open wall. */
 export function goBack() {
+  if (focus?.removing) { showRoute(); return; }
   if (placing || focus || $('sheet').open) leaveSheet();
   else { openWall = null; render(); map.fit(); }
 }
@@ -275,7 +276,7 @@ function handleTap(p, badgeWall) {
   const near = snapToWall(p, store.wallsOn(day), TOUCH / map.pixels());
   if (hits.length) {
     const { items } = hits[0];
-    if (items.length === 1) openRoute(items[0], near);
+    if (items.length === 1) openRoute(items[0]);
     else openNumber(items, near);
     return;
   }
@@ -352,40 +353,70 @@ function openHere(keys, spot) {
   const list = shown.filter((r) => keys.includes(r.key));
   if (!list.length) return;
   sheet(store.wall(list[0].last.wallId)?.name || 'Wall', `${list.length} route${list.length === 1 ? '' : 's'} here`,
-    h('div', { class: 'scroll' }, ...list.map((r) => routeRow(r, () => openRoute(r.key, spot)))),
+    h('div', { class: 'scroll' }, ...list.map((r) => routeRow(r, () => openRoute(r.key)))),
     spot && h('button', { type: 'button', class: 'btn primary', text: '+ New route here', onclick: () => startNew(spot) }));
 }
 
-function openRoute(key, spot = null) {
+function openRoute(key) {
   const r = shown.find((x) => x.key === key);
   if (!r) return;
   back ??= map.getView();
   focus = { key };
   $('toast').hidden = true;   // it would lie over the sheet's buttons
-  routeSheet(spot);
+  routeSheet();
   render();
   aimAt(drawnAim, ROUTE_VIEW);
 }
 
-function routeSheet(spot = null) {
+function routeSheet() {
   const { key, undo } = focus;
+  focus.removing = false;
   const r = shown.find((x) => x.key === key);
   const choices = [['sent', r.best === 'tried' ? 'Sent it' : 'Sent again']];
   if (!r.logs.some((s) => s.date === day)) choices.push(['tried', 'Tried']);
-  const here = spot || { wallId: r.last.wallId, x: r.last.x, y: r.last.y };
   sheet(store.wall(r.last.wallId)?.name || 'Wall', routeName(r.last),
     undo
       ? h('div', { class: 'row-between' }, h('span', { class: 'muted', text: 'Pin moved' }),
         h('button', { type: 'button', class: 'link-btn', id: 'move-undo', text: 'Undo', onclick: undoMove }))
-      : h('p', { class: 'muted', text: 'Drag the pin to move it.' }),
+      : null,
     h('div', { class: 'scroll history' }, ...[...r.logs].reverse().map((s) => h('div', { class: 'log-row' },
       h('span', { text: dayLabel(s.date) }),
       h('b', { text: { flash: 'Flashed', sent: 'Sent', tried: 'Tried' }[s.result] })))),
     results(r.last, choices, (result) => logDay(r, result)),
-    h('div', { class: 'row' },
+    h('div', { class: 'row row-even' },
       h('button', { type: 'button', class: 'btn ghost sm', id: 'route-edit', text: 'Edit', onclick: () => { openEdit(key); aimAt(drawnAim, ROUTE_VIEW); } }),   // a taller sheet
-      h('button', { type: 'button', class: 'btn ghost sm', text: '+ New here', onclick: () => startNew(here) }),
-      day === localIso() ? h('button', { type: 'button', class: 'btn danger sm', id: 'route-gone', text: 'Gone', onclick: () => markGone(r) }) : null));
+      h('button', { type: 'button', class: 'btn ghost sm', id: 'route-remove', text: 'Remove', onclick: () => { removeSheet(r); aimAt(drawnAim, ROUTE_VIEW); } })));
+}
+
+/** Back to the route sheet from its Remove step. */
+function showRoute() {
+  routeSheet();
+  aimAt(drawnAim, ROUTE_VIEW);
+}
+
+const ICONS = {
+  offWall: 'M4 4v16M20 4v16M8 8h8M12 8v9M8.5 13.5 12 17l3.5-3.5',
+  bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'
+};
+
+/** Asks why: a boulder off the wall keeps its history, one logged by mistake is deleted with it. */
+function removeSheet(r) {
+  focus.removing = true;
+  const n = store.sends.filter((s) => routeKey(s) === r.key).length;
+  const reason = (id, icon, title, effect, onclick) => h('button', { type: 'button', class: 'reason', id, onclick },
+    lineIcon(ICONS[icon]), h('span', {}, h('b', { text: title }), h('small', { text: effect })));
+  sheet(routeName(r.last), 'Remove this boulder?',
+    h('div', { class: 'reasons' },
+      day === localIso() ? reason('route-gone', 'offWall', "It's off the wall", 'Leaves the map. Your climbs still count.', () => markGone(r)) : null,
+      reason('route-delete', 'bin', 'I logged it by mistake', n === 1 ? 'Deletes it and its entry.' : `Deletes it and its ${n} entries.`, () => deleteRoute(r))),
+    h('button', { type: 'button', class: 'btn ghost', id: 'route-keep', text: 'Keep it', onclick: showRoute }));
+}
+
+function deleteRoute(r) {
+  let undo = null;
+  const ok = attempt(() => { undo = store.removeRoute(r.key); });
+  leaveSheet();
+  if (ok) undoToast('Route deleted', undo);
 }
 
 function markGone(r) {
@@ -397,7 +428,7 @@ function markGone(r) {
 
 const difficultyLabel = () => h('span', { class: 'sheet-label' }, 'Difficulty ', h('span', { class: 'muted', text: 'optional' }));
 
-/** Corrections: the route's colours, each day's outcome, or deleting an entry or the whole route. */
+/** Corrections: the route's colours, each day's outcome, or deleting an entry. */
 function openEdit(key) {
   const logs = store.sends.filter((s) => routeKey(s) === key).sort((a, b) => a.date.localeCompare(b.date));
   if (!logs.length) { leaveSheet(); return; }
@@ -428,11 +459,7 @@ function openEdit(key) {
           let removed = null;
           if (!attempt(() => { removed = store.removeSend(s.id); })) return;
           remove(() => store.restoreSend(removed.send, removed.index), 'Entry deleted');
-        } }))))),
-    h('button', { type: 'button', class: 'btn danger', id: 'route-delete', text: 'Delete route and its history', onclick: () => {
-      let undo = null;
-      if (attempt(() => { undo = store.removeRoute(key); })) remove(undo, 'Route deleted');
-    } }));
+        } }))))));
 }
 
 // --- Placing and moving a pin ---
@@ -562,7 +589,7 @@ function openDay() {
   const num = (n) => h('span', { class: n ? 'n' : 'n zero', text: String(n) });
   const sum = (key) => rows.reduce((a, r) => a + r[key], 0);
   const head = h('div', { class: 'sum-row head' }, h('span'), h('span'),
-    h('span', { class: 'n', title: 'Flash' }, h('i', { class: 'sym sym-flash' })),
+    h('span', { class: 'n', title: 'Flash' }, flashIcon()),
     h('span', { class: 'n', title: 'Sent' }, h('i', { class: 'sym sym-sent' })),
     h('span', { class: 'n', title: 'Tried' }, h('i', { class: 'sym sym-tried' })));
   const tops = sum('flash') + sum('sent');

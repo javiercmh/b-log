@@ -109,3 +109,13 @@ export function applyTheme(theme) {
   }
   hostSettings.syncTheme(resolvedTheme(activeThemeMode), activeThemeMode === 'system');
 }
+
+/** A decorative line icon from one SVG path on a 24-unit grid. */
+export function lineIcon(d) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'line-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.appendChild(document.createElementNS(svg.namespaceURI, 'path')).setAttribute('d', d);
+  return svg;
+}
