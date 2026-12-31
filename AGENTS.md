@@ -235,7 +235,7 @@ Every mutation builds the next state, writes it, and publishes it only if the wr
 **Which gym a boulder belongs to** follows from its wall: a wall of an earlier gym has that gym's `gymId`, a wall
 without one is the current gym's (`gym.id`: the built-in id or a generated one). `pastGyms` (optional) holds
 `{ id, name, source, gradeStyle, grades, plan, allWalls }` (`allWalls`: false or absent before 0.17.3, when walls
-without boulders were dropped; load adds a built-in gym's again, `completeWalls()`; `plan` = `{ cols, rows, outline, zones }`, absent before 0.17.1) for each earlier gym with logged boulders. Read grades through
+without boulders were dropped; load adds a built-in gym's again, `completeWalls()`, in memory until the gym changes or a boulder is logged on one; `plan` = `{ cols, rows, outline, zones }`, absent before 0.17.1) for each earlier gym with logged boulders. Read grades through
 `store.gradeOf(send)`, `gradeList(gymId)` and `allGrades(gymId)`: two gyms may share a grade id. Files from before 0.17
 have none of these; load works them out in memory (`assignGyms()`: built-in gyms by wall code, others together
 as "Earlier gym") and the next change to the gym saves them.

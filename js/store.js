@@ -142,6 +142,7 @@ export function validSend(s) {
 
 export function load() {
   corrupt.clear();
+  unsavedWalls = new Set();
 
   const g = readJson(FILES.gym);
   let legacyHolds = null;
@@ -157,7 +158,11 @@ export function load() {
   else if (Array.isArray(s.value) && s.value.every(validSend)) sends = s.value;
   else corrupt.add(FILES.sends);
 
-  if (g.value && !corrupt.has(FILES.gym)) gym = completeWalls(assignGyms(gym));
+  if (g.value && !corrupt.has(FILES.gym)) {
+    const saved = new Set(gym.walls.map((w) => w.id));
+    gym = completeWalls(assignGyms(gym));
+    unsavedWalls = new Set(gym.walls.map((w) => w.id).filter((id) => !saved.has(id)));
+  }
 
   const st = readJson(FILES.settings);
   let savedHolds = false;
@@ -197,9 +202,17 @@ function write(path, value) {
   }
 }
 
-function commitGym(next) { write(FILES.gym, next); gym = next; }
+// Walls that load brought back (`completeWalls`) and gym.json does not have yet.
+let unsavedWalls = new Set();
+
+function commitGym(next) { write(FILES.gym, next); gym = next; unsavedWalls = new Set(); }
 function commitSettings(next) { write(FILES.settings, next); settings = next; }
-function commitSends(next) { write(FILES.sends, next); sends = next; }
+function commitSends(next) {
+  // A boulder must never point to a wall that is only in memory: a later layout may not bring it back.
+  if (next.some((s) => unsavedWalls.has(s.wallId))) commitGym(gym);
+  write(FILES.sends, next);
+  sends = next;
+}
 
 export function uid(prefix) {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

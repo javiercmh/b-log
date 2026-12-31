@@ -795,7 +795,11 @@ test('files from before 0.17.3: a built-in gym gets its dropped walls back, the 
   assert.equal(files.get(store.FILES.gym), text);
   assert.deepEqual(codes(store.wallsOn(yellow.date)), allCodes('rocktown'));
   const other = store.wallsOn(yellow.date).find((w) => w.id !== yellow.wallId);
+  store.removeSend(store.addSend({ ...yellow, result: 'sent' }).id);
+  assert.equal(files.get(store.FILES.gym), text);
+  // Logging on a wall that came back saves it: a later layout may not have it.
   const late = store.addSend({ date: yellow.date, gradeId: yellow.gradeId, wallId: other.id, x: 1, y: 1, result: 'sent' });
+  assert.ok(JSON.parse(files.get(store.FILES.gym)).walls.some((w) => w.id === other.id && w.gymId === 'rocktown'));
   store.load();
   assert.equal(store.gymOf(late), 'rocktown');
   store.setGymName('Mine');   // saved now, so nothing is added twice
