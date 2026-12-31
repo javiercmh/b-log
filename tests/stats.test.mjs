@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_GRADE, gradeCounts, topBuckets, summary, weekStart, addDays, frequency } from '../js/stats.js';
+import { NO_GRADE, gradeCounts, topBuckets, summary, weekStart, addDays, frequency, gradeLevel, levelBuckets } from '../js/stats.js';
 
 const grades = [{ id: 'y', name: 'Yellow' }, { id: 'b', name: 'Blue' }, { id: 'r', name: 'Red' }];
 const s = (date, gradeId, result) => ({ date, gradeId, result });
@@ -78,4 +78,26 @@ test('frequency has no average before a week is finished, and counts breaks as z
   assert.equal(frequency([s('2026-12-08', 'y', 'sent')], '2026-12-24').average, 0.5);
   // A first log from before the window: all 11 finished weeks count.
   assert.equal(frequency([s('2025-01-01', 'y', 'sent'), s('2026-12-15', 'y', 'sent')], '2026-12-24').average, 1 / 11);
+});
+
+test('a grade is placed on its own gym\'s scale, so scales of different length line up', () => {
+  const colours = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id }));
+  const numbers = Array.from({ length: 9 }, (_, i) => ({ id: `n${i + 1}`, number: i + 1 }));
+  assert.equal(gradeLevel('n5', numbers), 0.5);
+  assert.equal(gradeLevel('a', colours), 0.5 / 6);
+  const third = (id, list) => Math.floor(gradeLevel(id, list) * 3);
+  assert.deepEqual(colours.map((g) => third(g.id, colours)), [0, 0, 1, 1, 2, 2]);
+  assert.deepEqual(numbers.map((g) => third(g.id, numbers)), [0, 0, 0, 1, 1, 1, 2, 2, 2]);
+  // Grades of the other style don't stretch the scale, and no rating has no place on it.
+  assert.equal(gradeLevel('n5', [...colours, ...numbers]), 0.5);
+  assert.equal(gradeLevel(null, numbers), null);
+});
+
+test('levels per week give the range and the median', () => {
+  const at = (date, level) => ({ date, level });
+  const b = levelBuckets([at('2026-12-22', 0.9), at('2026-12-21', 0.1), at('2026-12-23', 0.5), at('2026-12-15', 0.2), at('2026-12-16', 0.4)], 'week', 3, '2026-12-24');
+  assert.deepEqual(b.map((x) => x.count), [0, 2, 3]);
+  assert.deepEqual([b[2].low, b[2].median, b[2].high], [0.1, 0.5, 0.9]);
+  assert.ok(Math.abs(b[1].median - 0.3) < 1e-9);
+  assert.equal(b[0].median, null);
 });

@@ -54,6 +54,8 @@
       </div>
     </header>
 
+    <div class="segmented gym-tabs" id="gym-tabs" role="group" aria-label="Gym" hidden></div>
+
     <div class="card" id="frequency"></div>
 
     <p class="muted caption" id="tiles-caption"></p>
@@ -70,13 +72,17 @@
       <div id="chart-table" class="chart-table" hidden></div>
     </div>
 
-    <div class="card">
+    <div id="level-cards" class="level-cards" hidden></div>
+
+    <div class="card" id="grade-bars-card">
       <div class="row-between">
         <h2 id="grade-bars-title">Tops by colour</h2>
         <span class="legend-inline"><i class="gb-key"></i>flashed</span>
       </div>
       <div id="grade-bars" class="grade-bars"></div>
     </div>
+
+    <p class="muted caption" id="untracked-note" hidden></p>
   </section>
 
   <!-- ===== Setup: a list of rows, each opening a sub-page ===== -->
@@ -114,6 +120,11 @@
         <button class="set-row" data-page="holds">
           <span class="set-ico" aria-hidden="true">●</span>
           <span class="set-main"><span class="set-title">Hold colours</span><span class="set-sub" id="row-holds"></span></span>
+          <span class="set-chev" aria-hidden="true">›</span>
+        </button>
+        <button class="set-row" data-page="tracked" id="row-tracked" hidden>
+          <span class="set-ico" aria-hidden="true">✓</span>
+          <span class="set-main"><span class="set-title">Tracked gyms</span><span class="set-sub" id="row-tracked-sub"></span></span>
           <span class="set-chev" aria-hidden="true">›</span>
         </button>
       </div>
@@ -165,6 +176,11 @@
         </div>
         <button id="grade-add" class="btn ghost">+ Colour</button>
         </div>
+      </div>
+
+      <div class="card" data-page="tracked" hidden>
+        <p class="muted">Progress counts the gyms that are on. Turning one off deletes nothing: its boulders stay in your logbook and on the map.</p>
+        <ul id="tracked-list" class="builtin-list"></ul>
       </div>
 
       <div class="card" data-page="gyms" hidden>

@@ -623,3 +623,33 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 .reason b, .reason small { display: block; }
 .reason small { margin-top: 1px; color: var(--muted); font-size: 0.78rem; font-weight: 500; }
 #route-delete { color: var(--danger); }
+
+/* Progress across gyms: the gym tabs and the cards of js/levels.js. */
+.gym-tabs { overflow-x: auto; scrollbar-width: none; }
+.gym-tabs[hidden], .level-cards[hidden] { display: none; }
+.gym-tabs .seg { flex: 1 1 0; min-width: 104px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gym-tabs .seg:first-child { flex: 0 0 auto; min-width: 0; }
+.tiles.three { grid-template-columns: repeat(3, 1fr); }
+.level-cards { display: contents; }
+.level-scroll { overflow-x: auto; }
+.level-svg { display: block; width: 100%; height: auto; }
+.level-svg { font-size: 10.5px; }
+.level-svg text { fill: var(--muted); }
+.level-svg text.strong { fill: var(--text); font-weight: 700; }
+.level-track { fill: var(--surface-2); }
+.level-bar { stroke: var(--swatch-ring); stroke-width: 1; }
+.level-third { stroke: var(--text); stroke-opacity: 0.5; stroke-dasharray: 3 3; }
+.level-range { stroke: var(--accent); stroke-opacity: 0.4; stroke-width: 9; stroke-linecap: round; }
+.level-line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; }
+.level-dot { fill: var(--text); stroke: var(--surface-solid); stroke-width: 1.5; }
+.level-key-typical { background: var(--text); }
+.level-key-range { background: color-mix(in srgb, var(--accent) 45%, var(--surface-solid)); }
+.level-note { font-size: 0.78rem; }
+.tip-gym { font-weight: 700; margin-top: 4px; }
+
+/* Setup: an on/off switch row. */
+.switch-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; }
+.switch { appearance: none; flex: 0 0 auto; width: 48px; height: 28px; border-radius: 14px; background: var(--surface-2); border: 1.5px solid var(--border); position: relative; margin: 0; }
+.switch::after { content: ''; position: absolute; top: 2.5px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: transform 0.15s; }
+.switch:checked { background: var(--accent); border-color: var(--accent); }
+.switch:checked::after { transform: translateX(19px); background: var(--surface-solid); }

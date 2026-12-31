@@ -4,6 +4,7 @@
 
 import * as bridge from './bridge.js';
 import { RESULTS, localIso, routeKey } from './stats.js';
+import { BUILT_IN_GYMS } from './gyms.js';
 
 export const FILES = {
   gym: 'data/gym.json',
@@ -101,6 +102,7 @@ export function validGym(g) {
     && Array.isArray(w.points) && w.points.length >= 1 && w.points.every(isPoint)
     && (w.code === undefined || w.code === null || typeof w.code === 'string')
     && (w.color === undefined || w.color === null || isColor(w.color))
+    && (w.gymId === undefined || typeof w.gymId === 'string')
     && (w.labelPos === undefined || w.labelPos === null || isPoint(w.labelPos)));
   // `holds` only appears in gym files written before hold colours moved to settings.json.
   const holdsOk = g.holds === undefined || colourListOk(g.holds);
@@ -110,7 +112,11 @@ export function validGym(g) {
   const nameOk = g.name === undefined || g.name === null || typeof g.name === 'string';
   const sourceOk = g.source === undefined || g.source === null || validSource(g.source);
   const styleOk = g.gradeStyle === undefined || (g.gradeStyle === 'number' && g.grades.some((x) => x?.number));
-  return wallsOk && styleOk && g.grades.every(gradeOk) && holdsOk && outlineOk && zonesOk && nameOk && sourceOk;
+  const idOk = g.id === undefined || typeof g.id === 'string';
+  const pastOk = g.pastGyms === undefined || (Array.isArray(g.pastGyms) && g.pastGyms.every((p) => p && typeof p === 'object'
+    && typeof p.id === 'string' && (p.name === null || typeof p.name === 'string')
+    && Array.isArray(p.grades) && p.grades.every(gradeOk)));
+  return idOk && pastOk && wallsOk && styleOk && g.grades.every(gradeOk) && holdsOk && outlineOk && zonesOk && nameOk && sourceOk;
 }
 
 /** Which built-in gym (and which revision of it) the current layout was loaded from. */
@@ -145,6 +151,8 @@ export function load() {
   else if (Array.isArray(s.value) && s.value.every(validSend)) sends = s.value;
   else corrupt.add(FILES.sends);
 
+  if (g.value && !corrupt.has(FILES.gym)) gym = assignGyms(gym);
+
   const st = readJson(FILES.settings);
   let savedHolds = false;
   if (st.missing) settings = structuredClone(DEFAULT_SETTINGS);
@@ -153,6 +161,9 @@ export function load() {
     savedHolds = st.value.holds !== undefined;
   } else corrupt.add(FILES.settings);
   if (!THEMES.includes(settings.theme)) settings = { ...settings, theme: 'system' };
+  if (settings.untracked !== undefined && !(Array.isArray(settings.untracked) && settings.untracked.every((x) => typeof x === 'string'))) {
+    settings = { ...settings, untracked: [] };
+  }
 
   // Before v0.8 hold colours lived in gym.json. Move them to settings.json once (settings first,
   // so a failed write never loses them), keeping their ids so logged boulders still match.
@@ -190,10 +201,102 @@ export function uid(prefix) {
 
 // --- Lookups ---
 
-export function grade(id) { return gym.grades.find((g) => g.id === id) || null; }
 export function hold(id) { return (id && settings.holds.find((h) => h.id === id)) || null; }
 export function wall(id) { return gym.walls.find((w) => w.id === id) || null; }
 export function sendsOn(date) { return sends.filter((s) => s.date === date); }
+
+// --- Gyms: the current one and those climbed at before ---
+// Difficulties only mean something within one gym. A boulder belongs to the gym of its wall: a wall of an
+// earlier gym carries that gym's `gymId`, a wall without one is the current gym's. `gym.pastGyms` keeps
+// each earlier gym's name and grades, so its history still reads as it did there.
+
+const currentId = () => gym.id || 'gym';
+export const gymOfWall = (wallId) => wall(wallId)?.gymId || currentId();
+export const gymOf = (send) => gymOfWall(send.wallId);
+const gymById = (id) => (id === currentId() ? null : gym.pastGyms?.find((p) => p.id === id)) || gym;
+
+/** The gyms with a history: the current one (always, once loaded), then the others, last climbed at first. */
+export function gyms() {
+  const stats = new Map();
+  for (const s of sends) {
+    const id = gymOf(s);
+    const e = stats.get(id) || { count: 0, last: '' };
+    stats.set(id, { count: e.count + 1, last: s.date > e.last ? s.date : e.last });
+  }
+  const entry = (g, id, current) => ({ id, name: g.name || 'Unnamed gym', current, count: 0, last: '', ...stats.get(id) });
+  return [
+    ...(hasGym() || stats.has(currentId()) ? [entry(gym, currentId(), true)] : []),
+    ...(gym.pastGyms || []).filter((p) => stats.has(p.id)).map((p) => entry(p, p.id, false))
+      .sort((a, b) => b.last.localeCompare(a.last))
+  ];
+}
+
+/** The gym whose grades a day is shown with: the current one today, else where the day's last boulder was. */
+export function gymOn(date) {
+  const last = date < localIso() ? sendsOn(date).at(-1) : null;
+  return last ? gymOf(last) : currentId();
+}
+
+/** The grade a boulder was logged with, as its own gym has it. */
+export function gradeOf(send) {
+  const find = (list) => list.find((g) => g.id === send.gradeId);
+  return find(gymById(gymOf(send)).grades) || find(gym.grades) || null;
+}
+
+/** Whether a gym counts in Progress. Its boulders stay logged and on the map either way. */
+export const isTracked = (id) => !(settings.untracked || []).includes(id);
+
+export function setTracked(id, on) {
+  const others = (settings.untracked || []).filter((x) => x !== id);
+  commitSettings({ ...settings, untracked: on ? others : [...others, id] });
+}
+
+/** Numbers only ever match numbers, colours only colours. */
+const gradeKey = (g) => `${g.number ? '#' : ''}${g.name.toLowerCase()}`;
+
+/** A layout's grades as { name, color, number? }, easiest first, or undefined when it has none. */
+const layoutGrades = (layout) => (layout.gradeNumbers
+  ? Array.from({ length: layout.gradeNumbers }, (_, i) => ({ name: String(i + 1), color: NUMBER_COLOR, number: i + 1 }))
+  : layout.grades);
+
+/**
+ * Files from before 0.17 don't say which gym a wall was at. Walls that left when another gym was loaded
+ * are recognised by their code when they are a built-in gym's; the rest are kept together as "Earlier
+ * gym". Only changes memory: it is saved with the next change to the gym.
+ */
+function assignGyms(g) {
+  if (g.id) return g;
+  const own = BUILT_IN_GYMS.find((b) => isFrom(g, b));
+  const id = own?.id || g.source?.id || 'gym';
+  const active = g.walls.filter((w) => !isRetired(w));
+  const retired = g.walls.filter(isRetired);
+  // Loading another gym dates every wall it brings; an update of the same gym leaves matched walls undated.
+  if (!retired.length || !active.every((w) => w.addedOn)) return { ...g, id };
+  const changedOn = active.map((w) => w.addedOn).sort()[0] || '9999';
+  const ownKeys = new Set([...(own?.walls || []), ...active].map(wallKey));
+  const ownerOf = (w) => {
+    if (ownKeys.has(wallKey(w))) return id;
+    const builtIn = w.code && BUILT_IN_GYMS.find((b) => b.walls.some((x) => x.code === w.code));
+    return builtIn ? builtIn.id : w.removedOn <= changedOn ? 'earlier' : id;
+  };
+  const owners = new Map(retired.map((w) => [w.id, ownerOf(w)]));
+  const pastGyms = [...new Set(owners.values())].filter((x) => x !== id).map((pastId) => {
+    const used = new Set(sends.filter((s) => owners.get(s.wallId) === pastId).map((s) => s.gradeId));
+    const logged = g.grades.filter((x) => used.has(x.id));
+    const layout = BUILT_IN_GYMS.find((b) => b.id === pastId);
+    if (!layout) return { id: pastId, name: 'Earlier gym', ...styleKey(logged.length > 0 && logged.every((x) => x.number)), grades: logged };
+    const listed = layoutGrades(layout).map((x, i) =>
+      g.grades.find((y) => gradeKey(y) === gradeKey(x)) || { id: `g_${pastId}_${i}`, ...x });
+    return {
+      id: pastId, name: layout.name, source: { id: layout.id, revision: layout.revision },
+      ...styleKey(Boolean(layout.gradeNumbers)), grades: [...listed, ...logged.filter((x) => !listed.includes(x))]
+    };
+  });
+  return {
+    ...g, id, pastGyms,
+    walls: g.walls.map((w) => (owners.has(w.id) && owners.get(w.id) !== id ? { ...w, gymId: owners.get(w.id) } : w))
+  };
+}
 
 // --- Difficulty: colours or numbers ---
 // `gym.gradeStyle` is 'number' for a gym that grades with numbers, absent for colours. A numbered grade
@@ -202,21 +305,22 @@ export function sendsOn(date) { return sends.filter((s) => s.date === date); }
 
 export const MAX_GRADE_NUMBER = 20;
 const NUMBER_COLOR = '#64748b';   // never drawn; every grade in gym.json has a colour
-export const usesNumbers = () => gym.gradeStyle === 'number';
+export const usesNumbers = (gymId = currentId()) => gymById(gymId).gradeStyle === 'number';
 const newNumber = (number) => ({ id: uid(`g${number}`), name: String(number), color: NUMBER_COLOR, number });
 const styleKey = (numbers) => ({ gradeStyle: numbers ? 'number' : undefined });
 
-/** The grades to log with, easiest first: only those of the gym's own style. */
-export function gradeList() {
-  return usesNumbers()
-    ? gym.grades.filter((g) => g.number).sort((a, b) => a.number - b.number)
-    : gym.grades.filter((g) => !g.number);
+/** The grades to log with at a gym (by default the current one), easiest first: only those of its own style. */
+export function gradeList(gymId = currentId()) {
+  const { grades } = gymById(gymId);
+  return usesNumbers(gymId)
+    ? grades.filter((g) => g.number).sort((a, b) => a.number - b.number)
+    : grades.filter((g) => !g.number);
 }
 
-/** Every grade, for the history: those of the other style count as easier than the gym's own. */
-export function allGrades() {
-  const own = gradeList();
-  return [...gym.grades.filter((g) => !own.includes(g)), ...own];
+/** Every grade of a gym, for its history: those of the other style count as easier than its own. */
+export function allGrades(gymId = currentId()) {
+  const own = gradeList(gymId);
+  return [...gymById(gymId).grades.filter((g) => !own.includes(g)), ...own];
 }
 
 /** Switches the gym between difficulty colours and numbers (as many as there were colours, at first). */
@@ -511,15 +615,18 @@ function namedAs(layout, name) {
   return [layout.name, ...(layout.formerNames || [])].some((x) => x && x.toLowerCase() === n);
 }
 
-/** True when a layout is a new version of the current gym rather than a different gym. */
-function sameGym(layout) {
-  if (layout.source && gym.source) return layout.source.id === gym.source.id;
-  return namedAs(layout, gym.name);
+/** True when a layout is a new version of this gym (by default the current one) rather than a different gym. */
+function sameGym(layout, g = gym) {
+  if (layout.source && g.source) return layout.source.id === g.source.id;
+  return namedAs(layout, g.name);
 }
+
+/** True when gym `g` was loaded from this built-in layout (by id, else by its current or a former name). */
+const isFrom = (g, builtIn) => (g.source ? g.source.id === builtIn.id : namedAs(builtIn, g.name));
 
 /** True when the current gym was loaded from this built-in layout (by id, else by current or former name). */
 export function isFromBuiltIn(builtIn) {
-  return gym.source ? gym.source.id === builtIn.id : namedAs(builtIn, gym.name);
+  return isFrom(gym, builtIn);
 }
 
 /**
@@ -527,13 +634,21 @@ export function isFromBuiltIn(builtIn) {
  * When the layout is a new version of the same gym, walls are matched by code (else name): a matched
  * wall keeps its id and history and only takes the new shape. Unmatched walls with logged boulders are
  * retired (kept for the history); unused ones are dropped.
+ * A different gym takes its place: the old one moves to `pastGyms` with its grades if it has logged
+ * boulders, and loading a gym from there again continues its history (on new walls).
  * When the layout includes grades, existing grade IDs matching by name are reused, and any unlisted
- * grades with logged boulders are kept so history stays intact. The layout also sets colours or numbers,
- * except that an update of a built-in gym keeps the style chosen in Setup. Returns the previous state for Undo.
+ * grades logged at the same gym are kept so history stays intact. The layout also sets colours or numbers,
+ * except that a built-in gym climbed at before keeps the style chosen in Setup. Returns the previous state for Undo.
  */
 export function importLayout(layout) {
   const today = localIso();
+  const same = sameGym(layout);
+  const leaving = currentId();
+  const past = same ? null : gym.pastGyms?.find((p) => sameGym(layout, p)) || null;
+  const id = same ? leaving : past?.id || layout.source?.id || uid('gym');
   const previous = {
+    id: gym.id,
+    pastGyms: gym.pastGyms,
     name: gym.name || null,
     source: gym.source || null,
     cols: gym.cols,
@@ -544,7 +659,7 @@ export function importLayout(layout) {
     grades: gym.grades,
     gradeStyle: gym.gradeStyle
   };
-  const current = new Map(sameGym(layout) ? activeWalls().map((w) => [wallKey(w), w]) : []);
+  const current = new Map(same ? activeWalls().map((w) => [wallKey(w), w]) : []);
   const matched = new Set();
   let reshaped = 0;
   const pending = layout.walls.map((w) => {
@@ -557,7 +672,8 @@ export function importLayout(layout) {
   const retiring = activeWalls().filter((w) => !matched.has(w.id) && wallSendCount(w.id) > 0);
   const kept = gym.walls
     .filter((w) => isRetired(w) || retiring.includes(w))
-    .map((w) => (isRetired(w) ? w : { ...w, removedOn: today }));
+    .map((w) => (isRetired(w) ? w : { ...w, removedOn: today }))
+    .map(({ gymId = leaving, ...w }) => (gymId === id ? w : { ...w, gymId }));
   const dates = kept.length ? { addedOn: today } : {};
   const stamp = uid('w');
   let added = 0;
@@ -574,34 +690,42 @@ export function importLayout(layout) {
     };
   });
 
-  let nextGrades = gym.grades;
-  let numbers = usesNumbers();
-  const wanted = layout.gradeNumbers
-    ? Array.from({ length: layout.gradeNumbers }, (_, i) => ({ name: String(i + 1), color: NUMBER_COLOR, number: i + 1 }))
-    : layout.grades;
+  const known = past || gym;   // whose grades and style carry over
+  let nextGrades = known.grades;
+  let numbers = known.gradeStyle === 'number';
+  const wanted = layoutGrades(layout);
   if (wanted && wanted.length) {
-    const keepStyle = Boolean(layout.source) && sameGym(layout);
+    const keepStyle = Boolean(layout.source) && Boolean(same || past);
     if (!keepStyle) numbers = Boolean(layout.gradeNumbers);
-    // Numbers only ever match numbers, colours only colours.
-    const nameKey = (g) => `${g.number ? '#' : ''}${g.name.toLowerCase()}`;
-    const existingByName = new Map(gym.grades.map((g) => [nameKey(g), g]));
+    const existingByName = new Map(known.grades.map((g) => [gradeKey(g), g]));
     const usedIds = new Set();
     const gStamp = uid('g');
     const mapped = wanted.map((g, i) => {
-      const match = existingByName.get(nameKey(g));
+      const match = existingByName.get(gradeKey(g));
       if (match && !usedIds.has(match.id)) {
         usedIds.add(match.id);
         return { id: match.id, ...g };
       }
       return { id: `${gStamp}${i}`, ...g };
     });
-    const preserved = gym.grades.filter((g) => !usedIds.has(g.id)
-      && (colourSendCount('grades', g.id) > 0 || (keepStyle && Boolean(g.number) !== Boolean(layout.gradeNumbers))));
+    const logged = new Set(sends.filter((s) => gymOf(s) === id).map((s) => s.gradeId));
+    const preserved = known.grades.filter((g) => !usedIds.has(g.id)
+      && (logged.has(g.id) || (keepStyle && Boolean(g.number) !== Boolean(layout.gradeNumbers))));
     nextGrades = [...mapped, ...preserved];
+  }
+
+  let pastGyms = gym.pastGyms;
+  if (!same) {
+    pastGyms = (gym.pastGyms || []).filter((p) => p.id !== id);
+    if (sends.some((s) => gymOf(s) === leaving)) {
+      pastGyms.push({ id: leaving, name: gym.name || null, source: gym.source || null, gradeStyle: gym.gradeStyle, grades: gym.grades });
+    }
   }
 
   commitGym({
     ...gym,
+    id,
+    pastGyms,
     name: layout.name || null,
     source: layout.source || null,
     cols: layout.cols,
@@ -645,6 +769,8 @@ export function restoreLayout(previous) {
   }
   commitGym({
     ...gym,
+    id: previous.id,
+    pastGyms: previous.pastGyms,
     name: previous.name,
     source: previous.source || null,
     cols: previous.cols,
@@ -742,8 +868,9 @@ export function moveColourTo(kind, id, index) {
   commitColours(kind, list);
 }
 
+/** Boulders logged with a colour: a grade counts at the current gym only, a hold colour everywhere. */
 export function colourSendCount(kind, id) {
-  return sends.filter((s) => s[SEND_KEY[kind]] === id).length;
+  return sends.filter((s) => s[SEND_KEY[kind]] === id && (kind === 'holds' || gymOf(s) === currentId())).length;
 }
 
 /** A colour used by logged boulders cannot be deleted; it can be renamed or recoloured. */

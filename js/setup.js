@@ -15,6 +15,7 @@ const PAGES = {
   grades: { title: 'Difficulty', context: 'gym' },
   gyms: { title: 'Change gym', context: 'gym' },
   holds: { title: 'Hold colours', context: 'All gyms' },
+  tracked: { title: 'Tracked gyms', context: 'All gyms' },
   app: { title: 'App settings', context: '' }
 };
 const THEME_LABEL = { system: 'System', light: 'Light', dark: 'Dark' };
@@ -322,6 +323,11 @@ export function render() {
   $('row-grades').setAttribute('aria-label', `Easiest to hardest: ${grades.map((g) => g.name).join(', ')}`);
   $('row-holds').replaceChildren(strip(store.colours('holds')));
   $('row-holds').setAttribute('aria-label', store.colours('holds').map((c) => c.name).join(', '));
+  const gyms = store.gyms();
+  const on = gyms.filter((g) => store.isTracked(g.id)).length;
+  // With one gym there is nothing to choose, unless it was turned off.
+  $('row-tracked').hidden = gyms.length < 2 && on === gyms.length;
+  $('row-tracked-sub').textContent = on === gyms.length ? 'All count in Progress' : `${on} of ${gyms.length} count in Progress`;
   renderRowApp();
   renderUpdate();
 
@@ -335,6 +341,7 @@ export function render() {
   if (page === 'gyms') renderBuiltIns();
   if (page === 'grades') renderDifficulty(grades, numbers);
   if (page === 'holds') renderColours('holds');
+  if (page === 'tracked') renderTracked(gyms);
   if (page === 'app') {
     for (const btn of document.querySelectorAll('[data-theme-choice]')) {
       const on = btn.dataset.themeChoice === store.settings.theme;
@@ -360,6 +367,19 @@ function renderDifficulty(grades, numbers) {
   $('grade-less').disabled = used || top.number === 1;
   $('grade-more').disabled = top.number >= store.MAX_GRADE_NUMBER;
   $('grade-top-used').hidden = !used;
+}
+
+/** Which gyms count in Progress. */
+function renderTracked(gyms) {
+  const focused = document.activeElement?.dataset?.tracked;
+  $('tracked-list').replaceChildren(...gyms.map((g) => h('li', {}, h('label', { class: 'switch-row' },
+    h('span', { class: 'set-main' }, h('span', { class: 'name', text: g.name }),
+      h('span', { class: 'set-sub', text: `${g.count} logged${g.current ? ' · current gym' : ''}` })),
+    h('input', {
+      type: 'checkbox', class: 'switch', role: 'switch', 'data-tracked': g.id, checked: store.isTracked(g.id),
+      onchange: (e) => { attempt(() => store.setTracked(g.id, e.target.checked)); render(); }
+    })))));
+  if (focused) $('tracked-list').querySelector(`[data-tracked="${CSS.escape(focused)}"]`)?.focus();
 }
 
 function renderBuiltIns() {

@@ -126,6 +126,34 @@ export function topBuckets(sends, period, count, today) {
 }
 
 /**
+ * Where a grade stands at its own gym, from 0 (easiest) to 1 (hardest): the middle of its share of the
+ * scale, so a gym with 6 grades compares with one of 9. `grades` is that gym's list, easiest first; only
+ * grades of the same kind (numbers or colours) count. Null for a grade that is not on it.
+ */
+export function gradeLevel(gradeId, grades) {
+  const grade = grades.find((g) => g.id === gradeId);
+  if (!grade) return null;
+  const scale = grades.filter((g) => Boolean(g.number) === Boolean(grade.number));
+  return (scale.indexOf(grade) + 0.5) / scale.length;
+}
+
+/** Lowest, median and highest level per period, over `tops` as [{ date, level }]. Same periods as `topBuckets`. */
+export function levelBuckets(tops, period, count, today) {
+  const keyOf = period === 'month' ? monthStart : weekStart;
+  return topBuckets([], period, count, today).map(({ start }) => {
+    const levels = tops.filter((t) => keyOf(t.date) === start).map((t) => t.level).sort((a, b) => a - b);
+    const mid = levels.length / 2;
+    return {
+      start,
+      count: levels.length,
+      low: levels[0] ?? null,
+      median: levels.length ? (levels[Math.ceil(mid) - 1] + levels[Math.floor(mid)]) / 2 : null,
+      high: levels.at(-1) ?? null
+    };
+  });
+}
+
+/**
  * Headline numbers over a set of sends. `grades` is ordered easiest → hardest. The flash rate is
  * `flashes` of `firstTops`, so repeats don't lower it; `firsts` comes from all sends.
  */

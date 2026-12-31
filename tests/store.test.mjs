@@ -67,7 +67,7 @@ test('a used wall is retired, an unused one deleted; colours in use cannot be de
   assert.equal(store.wall(w.id).removedOn, undefined);
   assert.throws(() => store.removeColour('grades', 'g_blue'));
   store.removeColour('grades', 'g_black');
-  assert.equal(store.grade('g_black'), null);
+  assert.ok(!store.gym.grades.some((g) => g.id === 'g_black'));
 });
 
 test('remove and restore keep the send position in the list', () => {
@@ -251,7 +251,7 @@ test('every built-in gym is a valid layout', async () => {
   }
 });
 
-test('importing a layout with grades reuses matching IDs, preserves used grades, and supports Undo', () => {
+test('importing a layout with grades reuses matching IDs, leaves the old gym its grades, and supports Undo', () => {
   const w = store.addWall('Slab', [[0, 0], [4, 0]]);
   const extra = store.addColour('grades', 'Pink', '#ec4899');
   store.addSend({ date: localIso(), gradeId: extra.id, wallId: w.id, x: 1, y: 0, result: 'sent' });
@@ -267,10 +267,12 @@ test('importing a layout with grades reuses matching IDs, preserves used grades,
     walls: [{ name: 'Cave', points: [[1, 1], [1, 5]] }]
   }));
   const r = store.importLayout(layout);
-  assert.deepEqual(store.gym.grades.map((g) => g.name), ['Blue', 'White', 'Pink']);
+  assert.deepEqual(store.gym.grades.map((g) => g.name), ['Blue', 'White']);
   assert.equal(store.gym.grades[0].id, 'g_blue');
   assert.equal(store.gym.grades[0].color, '#2563eb');
-  assert.equal(store.gym.grades[2].id, extra.id);
+  // The gym left behind keeps its own list, so its boulders still read as they were logged.
+  assert.deepEqual(store.sends.map((s) => store.gradeOf(s).name), ['Pink', 'Blue']);
+  assert.equal(store.gradeOf(store.sends[1]).color, '#3b82f6');
   store.restoreLayout(r.previous);
   assert.ok(store.gym.grades.some((g) => g.id === 'g_yellow'));
 });
@@ -515,7 +517,7 @@ test('switching to numbers and back keeps both lists and the logged grades', () 
   store.load();
   assert.ok(store.usesNumbers());
   assert.deepEqual(names(store.gradeList()), ['1', '2', '3', '4', '5']);
-  assert.equal(store.grade(store.sends[0].gradeId).name, 'Red');
+  assert.equal(store.gradeOf(store.sends[0]).name, 'Red');
   assert.equal(store.allGrades().at(-1).number, 5);
   const five = store.gradeList()[4].id;
   store.setGradeStyle(false);
@@ -544,7 +546,8 @@ test('a layout with number grades loads, exports, undoes, and keeps logged colou
   const r = store.importLayout(numberGym());
   store.load();
   assert.deepEqual(names(store.gradeList()), ['1', '2', '3']);
-  assert.deepEqual(names(store.allGrades()), ['Blue', '1', '2', '3']);
+  assert.deepEqual(names(store.allGrades()), ['1', '2', '3']);
+  assert.equal(store.gradeOf(store.sends[0]).name, 'Blue');
   assert.equal(store.layoutFile().gradeNumbers, 3);
   assert.equal(store.layoutFile().grades, undefined);
   store.restoreLayout(r.previous);
@@ -567,4 +570,130 @@ test('an update of a built-in gym keeps the grade style chosen in Setup; another
   store.importLayout(colourGym(1, 'd'));
   assert.equal(store.usesNumbers(), false);
   assert.deepEqual(names(store.gradeList()), ['Blue']);
+});
+
+// --- Several gyms ---
+
+const { BUILT_IN_GYMS } = await import('../js/gyms.js');
+const builtIn = (id) => store.parseLayout(JSON.stringify(BUILT_IN_GYMS.find((g) => g.id === id)));
+const colourHall = (name) => store.parseLayout(JSON.stringify({
+  name, cols: 8, rows: 8, grades: [{ name: 'Red', color: '#ff0000' }, { name: 'Blue', color: '#0000ff' }], walls: [{ name: 'A', points: [[1, 1], [1, 5]] }]
+}));
+const log = (grade, date = localIso()) => {
+  const g = store.gradeList().find((x) => x.name === grade);
+  assert.ok(g, grade);
+  return store.addSend({ date, gradeId: g.id, wallId: store.activeWalls()[0].id, x: 1, y: 1, result: 'sent' });
+};
+const gymNames = () => store.gyms().map((g) => `${g.name} ${g.count}`);
+
+test('each gym keeps its own grades, and going back continues its history', () => {
+  store.importLayout(builtIn('rocktown'));
+  const yellow = log('Yellow');
+  store.importLayout(builtIn('boulder-monkeys'));
+  const five = log('5');
+  store.load();
+  assert.deepEqual(gymNames(), ['Boulder Monkeys Wien 1', 'RockTown Kaiserslautern 1']);
+  assert.equal(store.gymOf(yellow), 'rocktown');
+  assert.equal(store.gradeOf(yellow).name, 'Yellow');
+  assert.equal(store.gradeOf(five).number, 5);
+  assert.deepEqual(names(store.gradeList('rocktown')), ['Blue', 'Green', 'Red', 'Yellow', 'Black', 'White']);
+  assert.equal(store.usesNumbers('rocktown'), false);
+
+  const back = store.importLayout(builtIn('rocktown'));
+  const again = log('Yellow');
+  store.load();
+  assert.equal(again.gradeId, yellow.gradeId);
+  assert.deepEqual(gymNames(), ['RockTown Kaiserslautern 2', 'Boulder Monkeys Wien 1']);
+  assert.equal(store.gym.pastGyms.length, 1);
+  store.removeSend(again.id);
+  store.restoreLayout(back.previous);
+  store.load();
+  assert.deepEqual(gymNames(), ['Boulder Monkeys Wien 1', 'RockTown Kaiserslautern 1']);
+});
+
+test('the same colour at two gyms stays two difficulties', () => {
+  store.importLayout(colourHall('One'));
+  const one = log('Red');
+  store.importLayout(colourHall('Two'));
+  const red = store.gradeList()[0];
+  assert.equal(store.colourSendCount('grades', red.id), 0);
+  store.updateColour('grades', red.id, { name: 'Crimson' });
+  assert.equal(store.gradeOf(one).name, 'Red');
+  store.moveColourTo('grades', red.id, 1);
+  assert.deepEqual(names(store.gradeList(store.gymOf(one))), ['Red', 'Blue']);
+});
+
+test('a gym left without a logged boulder leaves nothing behind', () => {
+  store.importLayout(builtIn('rocktown'));
+  store.importLayout(builtIn('boulder-monkeys'));
+  assert.deepEqual(gymNames(), ['Boulder Monkeys Wien 0']);
+});
+
+/** What 0.16 wrote: no gym ids, and the used colours of earlier gyms in the current list. */
+function asBefore017() {
+  const { id, pastGyms = [], ...g } = JSON.parse(files.get(store.FILES.gym));
+  const used = new Set(store.sends.map((s) => s.gradeId));
+  g.grades = [...g.grades, ...pastGyms.flatMap((p) => p.grades.filter((x) => used.has(x.id)))];
+  g.walls = g.walls.map(({ gymId, ...w }) => w);
+  files.set(store.FILES.gym, JSON.stringify(g));
+}
+
+test('older files: walls of an earlier built-in gym are recognised, without writing anything', () => {
+  store.importLayout(builtIn('rocktown'));
+  const yellow = log('Yellow', '2026-12-01');
+  store.importLayout(builtIn('boulder-monkeys'));
+  log('5');
+  asBefore017();
+  const text = files.get(store.FILES.gym);
+  store.load();
+  assert.equal(files.get(store.FILES.gym), text);
+  assert.deepEqual(gymNames(), ['Boulder Monkeys Wien 1', 'RockTown Kaiserslautern 1']);
+  assert.equal(store.gradeOf(yellow).name, 'Yellow');
+  assert.equal(names(store.gradeList('rocktown')).indexOf('Yellow'), 3);
+  assert.equal(store.gradeList('rocktown').length, 6);
+  store.setGymName('My hall');   // the next change saves it
+  store.load();
+  assert.deepEqual(gymNames(), ['My hall 1', 'RockTown Kaiserslautern 1']);
+});
+
+test('older files: an unknown earlier gym is kept apart, and a gym that never changed stays whole', () => {
+  store.importLayout(colourHall('Home'));
+  const red = log('Red');
+  store.importLayout(builtIn('boulder-monkeys'));
+  asBefore017();
+  store.load();
+  assert.deepEqual(gymNames(), ['Boulder Monkeys Wien 0', 'Earlier gym 1']);
+  assert.equal(store.gradeOf(red).name, 'Red');
+
+  files.clear();
+  store.load();
+  store.importLayout(builtIn('rocktown'));
+  log('Yellow');
+  store.removeWall(store.activeWalls()[0].id);
+  asBefore017();
+  store.load();
+  assert.deepEqual(gymNames(), ['RockTown Kaiserslautern 1']);
+});
+
+test('a day is read with the grades of the gym climbed at', () => {
+  store.importLayout(builtIn('rocktown'));
+  const yesterday = addDays(localIso(), -1);
+  log('Yellow', yesterday);
+  store.importLayout(builtIn('boulder-monkeys'));
+  assert.equal(store.gymOn(yesterday), 'rocktown');
+  assert.equal(store.gymOn(localIso()), 'boulder-monkeys');
+  assert.equal(store.gymOn('2020-01-01'), 'boulder-monkeys');
+});
+
+test('a gym can be left out of Progress and brought back', () => {
+  assert.ok(store.isTracked('rocktown'));
+  store.setTracked('rocktown', false);
+  store.load();
+  assert.equal(store.isTracked('rocktown'), false);
+  assert.ok(store.isTracked('boulder-monkeys'));
+  store.setTracked('rocktown', true);
+  assert.ok(store.isTracked('rocktown'));
+  files.set(store.FILES.settings, JSON.stringify({ version: 1, untracked: 'x' }));
+  store.load();
+  assert.ok(store.isTracked('rocktown'));
 });

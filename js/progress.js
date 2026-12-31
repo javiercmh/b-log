@@ -2,12 +2,15 @@
 // Bar colours are the gym's own grade colours (identity is fixed by the hold colour), so the
 // legend, per-bar details and the table view always carry the grade names as well.
 // Number grades have no colour of their own: they get shades of the accent, stronger = harder.
+// Difficulties are never mixed across gyms: "All gyms" splits tops by gym and compares grades only by their
+// place on each gym's own scale (levels.js); a chosen gym shows its own grades. Untracked gyms are left out.
 
 import * as store from './store.js';
-import { NO_GRADE, topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart, frequency, isTop } from './stats.js';
-import { $, h, gradeLabel } from './dom.js';
+import { NO_GRADE, topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart, frequency, isTop, gradeLevel, levelBuckets } from './stats.js';
+import { $, h, svg, gradeLabel } from './dom.js';
+import { sideBySideCard, levelCard } from './levels.js';
 
-const NS = 'http://www.w3.org/2000/svg';
+const ALL = 'all';
 const COUNT = 12;
 const W = 340;
 const H = 190;
@@ -20,14 +23,18 @@ function shade(number, top) {
     : `color-mix(in srgb, var(--text) ${Math.round(140 * (t - 0.5))}%, var(--accent))`;
 }
 
-/** All grades, with number grades given the shade they are charted in. */
-function chartGrades() {
-  const all = store.allGrades();
+/** A gym's grades, with number grades given the shade they are charted in. */
+function chartGrades(gymId) {
+  const all = store.allGrades(gymId);
   const top = Math.max(...all.map((g) => g.number || 0));
   return all.map((g) => (g.number ? { ...g, color: shade(g.number, top) } : g));
 }
 
+/** How gyms are told apart in the chart: the accent, fading towards the card. Always named in the legend. */
+const gymShade = (i) => `color-mix(in srgb, var(--accent) ${[100, 40, 70, 20][i % 4]}%, var(--surface-solid))`;
+
 let period = 'week';
+let view = ALL;   // or a gym's id
 let activeIndex = null;
 let activeDay = null;
 
@@ -50,12 +57,8 @@ export function init() {
   };
 }
 
-function svg(name, attrs = {}, parent = null) {
-  const node = document.createElementNS(NS, name);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  if (parent) parent.appendChild(node);
-  return node;
-}
+/** Every how many bars the time axis is labelled. */
+const labelEvery = () => (period === 'week' ? 3 : 2);
 
 function bucketLabel(start, long = false) {
   const d = parseIso(start);
@@ -72,36 +75,85 @@ function periodsBefore(start, count) {
   return localIso(d);
 }
 
+/** All gyms or one of them. Only shown with two or more tracked gyms to choose from. */
+function renderTabs(gyms) {
+  const tab = (id, name) => h('button', {
+    type: 'button', class: view === id ? 'seg active' : 'seg', 'aria-pressed': String(view === id), title: name, text: name,
+    onclick: () => { view = id; activeIndex = null; activeDay = null; render(); }
+  });
+  const focused = $('gym-tabs').contains(document.activeElement);
+  $('gym-tabs').hidden = gyms.length < 2;
+  $('gym-tabs').replaceChildren(tab(ALL, 'All gyms'), ...gyms.map((g) => tab(g.id, g.name)));
+  if (focused) $('gym-tabs').querySelector('.active').focus({ preventScroll: true });
+}
+
 export function render() {
   const today = localIso();
-  const rated = chartGrades();
-  const grades = [NO_GRADE, ...rated];   // boulders without a rating count too, below the easiest
-  $('grade-bars-title').textContent = store.usesNumbers() ? 'Tops by grade' : 'Tops by colour';
-  const buckets = topBuckets(store.sends, period, COUNT, today);
+  const known = store.gyms();
+  const gyms = known.filter((g) => g.count && store.isTracked(g.id))
+    .map((g, i) => ({ ...g, color: gymShade(i), grades: chartGrades(g.id) }));
+  const off = known.filter((g) => g.count && !store.isTracked(g.id));
+  if (!gyms.some((g) => g.id === view)) view = ALL;
+  renderTabs(gyms);
+  $('untracked-note').hidden = !off.length;
+  $('untracked-note').textContent = `Not counted: ${off.map((g) => g.name).join(', ')}. Change this in Setup under Tracked gyms.`;
+
+  // With a single gym there is nothing to compare, so its own page is the whole story.
+  const mixed = view === ALL && gyms.length > 1;
+  const shown = mixed ? gyms : [gyms.find((g) => g.id === view) || gyms[0]].filter(Boolean);
+  const ids = new Set(shown.map((g) => g.id));
+  const sends = store.sends.filter((s) => ids.has(store.gymOf(s)));
+  const rated = mixed ? [] : shown[0]?.grades || [];
+  // What the chart stacks: gyms, or grades with the boulders without a rating below the easiest.
+  const parts = mixed ? [...gyms].reverse() : [NO_GRADE, ...rated];
+  const counted = mixed ? sends.map((s) => ({ ...s, gradeId: store.gymOf(s) })) : sends;
+
+  const buckets = topBuckets(counted, period, COUNT, today);
   const from = buckets[0].start;
   const keyOf = period === 'month' ? monthStart : weekStart;
-  const inRange = store.sends.filter((s) => keyOf(s.date) >= from);
+  const inRange = sends.filter((s) => keyOf(s.date) >= from);
   const prevFrom = periodsBefore(from, COUNT);
-  const before = store.sends.filter((s) => keyOf(s.date) >= prevFrom && keyOf(s.date) < from);
+  const before = sends.filter((s) => keyOf(s.date) >= prevFrom && keyOf(s.date) < from);
 
   $('chart-title').textContent = period === 'month' ? 'Tops per month' : 'Tops per week';
   $('tiles-caption').textContent = period === 'month'
     ? 'Last 12 months, compared with the 12 before'
     : 'Last 12 weeks, compared with the 12 before';
-  renderFrequency(grades, today);
-  const firsts = firstTopIds(store.sends);
-  renderTiles(summary(inRange, rated, firsts), summary(before, rated, firsts));
-  renderGradeBars(inRange, grades);
-  renderChart(buckets, grades);
-  renderLegend(buckets, grades);
-  renderTable(buckets, grades);
+  renderFrequency(sends, shown, today);
+  const firsts = firstTopIds(sends);
+  renderTiles(summary(inRange, rated, firsts), summary(before, rated, firsts), !mixed);
+  $('grade-bars-card').hidden = mixed;
+  $('grade-bars-title').textContent = shown[0] && store.usesNumbers(shown[0].id) ? 'Tops by grade' : 'Tops by colour';
+  if (!mixed) renderGradeBars(inRange, parts);
+  $('level-cards').hidden = !mixed;
+  $('level-cards').replaceChildren(...(mixed ? levelCards(inRange, gyms, today) : []));
+  renderChart(buckets, parts);
+  renderLegend(buckets, parts);
+  renderTable(buckets, parts);
+}
+
+/** The comparison of gyms by relative difficulty, for the tops of the shown range. */
+function levelCards(inRange, gyms, today) {
+  const tops = inRange.filter(isTop);
+  const columns = gyms.map((g) => {
+    const counts = new Map(gradeCounts(tops.filter((s) => store.gymOf(s) === g.id), g.grades).map((r) => [r.grade.id, r.flash + r.sent]));
+    // The gym's own scale; grades of a style it no longer uses are not on it.
+    return { name: g.name, rows: store.gradeList(g.id).map((x) => ({ grade: g.grades.find((y) => y.id === x.id), tops: counts.get(x.id) || 0 })) };
+  }).filter((c) => c.rows.length);
+  const gradesOf = new Map(gyms.map((g) => [g.id, g.grades]));
+  const levels = tops.map((s) => ({ date: s.date, level: gradeLevel(s.gradeId, gradesOf.get(store.gymOf(s))) })).filter((t) => t.level !== null);
+  const unrated = tops.length - levels.length;
+  return [
+    sideBySideCard(columns, unrated),
+    levelCard(levelBuckets(levels, period, COUNT, today), unrated, bucketLabel, labelEvery())
+  ];
 }
 
 /** The last 7 days as dots and days per week for 12 weeks. The Weeks / Months switch doesn't apply. */
-function renderFrequency(grades, today) {
+function renderFrequency(sends, gyms, today) {
   const card = $('frequency');
   const focused = card.contains(document.activeElement) ? document.activeElement.dataset.date : null;
-  const { days, count, weeks, average } = frequency(store.sends, today);
+  const { days, count, weeks, average } = frequency(sends, today);
   const parts = [h('h2', { text: 'How often you climb' })];
   if (!days.some((d) => d.date === activeDay && d.climbed)) activeDay = null;
 
@@ -119,11 +171,11 @@ function renderFrequency(grades, today) {
       if (!d.climbed) return h('span', { class: cls, role: 'img', 'aria-label': label }, dot, name);
       return h('button', {
         type: 'button', class: cls, 'data-date': d.date, 'aria-label': label, 'aria-expanded': String(d.date === activeDay),
-        onclick: () => { activeDay = activeDay === d.date ? null : d.date; renderFrequency(grades, today); }
+        onclick: () => { activeDay = activeDay === d.date ? null : d.date; renderFrequency(sends, gyms, today); }
       }, dot, name);
     })));
     const day = days.find((d) => d.date === activeDay);
-    if (day) parts.push(dayDetails(day, grades));
+    if (day) parts.push(dayDetails(day, gyms));
   }
 
   if (weeks.some((w) => w.days)) {
@@ -139,13 +191,18 @@ function renderFrequency(grades, today) {
   if (focused) card.querySelector(`[data-date="${focused}"]`)?.focus({ preventScroll: true });
 }
 
-/** Tops per colour on one day, hardest first, and the tries. */
-function dayDetails(day, grades) {
+/** Tops per grade on one day, hardest first, under each gym climbed at, and the tries. */
+function dayDetails(day, gyms) {
   const tops = day.sends.filter(isTop).length;
   const tried = day.sends.length - tops;
-  const rows = gradeCounts(day.sends, grades).filter((r) => r.flash + r.sent).reverse().map((r) =>
-    h('div', { class: 'tip-row' }, h('span', { class: 'dot', style: `background:${r.grade.color}` }),
-      h('span', { text: r.grade.name }), h('b', { text: String(r.flash + r.sent) })));
+  const rows = gyms.flatMap((g) => {
+    const own = gradeCounts(day.sends.filter((s) => store.gymOf(s) === g.id), [NO_GRADE, ...g.grades]).filter((r) => r.flash + r.sent).reverse();
+    return [
+      own.length && gyms.length > 1 ? h('div', { class: 'tip-row tip-gym', text: g.name }) : null,
+      ...own.map((r) => h('div', { class: 'tip-row' }, h('span', { class: 'dot', style: `background:${r.grade.color}` }),
+        h('span', { text: r.grade.name }), h('b', { text: String(r.flash + r.sent) })))
+    ];
+  });
   return h('div', { class: 'chart-tip' },
     h('div', { class: 'tip-row' }, h('strong', { text: parseIso(day.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) }),
       h('b', { text: `${tops} top${tops === 1 ? '' : 's'}` })),
@@ -153,7 +210,8 @@ function dayDetails(day, grades) {
     tried ? h('div', { class: 'tip-row' }, h('span', { text: 'Tried, not topped' }), h('b', { text: String(tried) })) : null);
 }
 
-function renderTiles(now, before) {
+/** `hardest`: whether to show the hardest top, which only means something within one gym. */
+function renderTiles(now, before, hardest) {
   const delta = (a, b) => {
     const d = a - b;
     return h('span', { class: `delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}`, text: d === 0 ? '±0' : `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}` });
@@ -164,13 +222,15 @@ function renderTiles(now, before) {
   const hard = now.hardest;
   const wasHard = before.hardest && (!hard || before.hardest.id !== hard.id)
     ? h('span', { class: 'delta', text: `was ${before.hardest.name}` }) : null;
-  $('tiles').replaceChildren(
+  $('tiles').classList.toggle('three', !hardest);
+  $('tiles').replaceChildren(...[
     tile('Sessions', String(now.sessions), delta(now.sessions, before.sessions)),
     tile('Tops', String(now.tops), delta(now.tops, before.tops)),
     tile('Flash rate', now.firstTops ? `${Math.round((100 * now.flashes) / now.firstTops)}%` : '—',
       h('span', { class: 'delta', text: `${now.flashes} of ${now.firstTops} first top${now.firstTops === 1 ? '' : 's'}` })),
-    tile('Hardest top', hard ? hard.name : '—', wasHard,
-      hard && !hard.number ? h('span', { class: 'gpill', style: `background:${hard.color}` }) : null, true));
+    hardest && tile('Hardest top', hard ? hard.name : '—', wasHard,
+      hard && !hard.number ? h('span', { class: 'gpill', style: `background:${hard.color}` }) : null, true)
+  ].filter(Boolean));
 }
 
 /** Tops per colour, hardest first; the solid part of each bar is the flashes. */
@@ -209,10 +269,9 @@ function renderChart(buckets, grades) {
     t.textContent = String(v);
   }
 
-  const labelEvery = period === 'week' ? 3 : 2;
   buckets.forEach((b, i) => {
     const cx = M.left + slot * i + slot / 2;
-    if ((buckets.length - 1 - i) % labelEvery === 0) {
+    if ((buckets.length - 1 - i) % labelEvery() === 0) {
       const t = svg('text', { x: cx, y: H - 8, 'text-anchor': 'middle' }, axis);
       t.textContent = bucketLabel(b.start);
     }

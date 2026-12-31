@@ -80,7 +80,17 @@ over weeks and months.
     mats darker solid, walking plain floor, areas outlined boxes with their label, 2nd floor the
     only dashed outline (zone `color` values are not drawn either). The open wall uses the accent.
   - A pin is drawn on its wall's **current** shape (a reshaped wall in a new layout revision).
-- **Progress**: **How often you climb** comes first and ignores the Weeks / Months switch: climbing days (any
+- **Progress**: difficulties are **never mixed across gyms**, because they are not comparable. With two or more
+  tracked gyms, tabs choose **All gyms** (the default) or one gym; with one, its page is shown without tabs.
+  - **All gyms**: frequency, sessions, tops and flash rate over all of them, tops per period stacked **by gym**, and
+    two cards that compare gyms by relative difficulty (`js/levels.js`). Both place a grade on its own gym's
+    scale from easiest to hardest (`gradeLevel()` in `stats.js`), assuming the middle of one gym is about the
+    middle of another, and say that this is a rough guide: **Grades side by side** (a column per gym, equally tall)
+    and **Your level over time** (median top and range per period). Unrated tops are left out of these two only.
+  - **One gym**: everything below, for that gym alone, including hardest top and tops by colour.
+  - **Untracked gyms** (Setup → Tracked gyms) are left out of all of it, and named in a note at the bottom.
+
+  **How often you climb** comes first and ignores the Weeks / Months switch: climbing days (any
   logged boulder, tries included) of the last 7 days, today included, as dots showing that day's tops (dashed =
   tries only; tap one for tops per colour), then days per week for the last 12 weeks (Monday start) with the
   average of the finished weeks since the first log. No goal, streak or reminder, and no figure of zero days.
@@ -107,13 +117,13 @@ over weeks and months.
       **Colours / Numbers** switch. Numbers only asks for the hardest grade (− / +, up to 20; one with
       logged boulders cannot be removed). Switching keeps the other list, so logged boulders keep the
       grade they were logged with, and switching back restores it. Only grades of the gym's own style can
-      be picked for a boulder; those of the other style remain in the history and rank as easier.
+      be picked for a boulder; those of the other style remain in the gym's history and rank as easier.
       Progress charts numbers in shades of the accent (stronger = harder) under "Tops by grade".
       Colours are stored
       easiest → hardest, shown hardest on top with a Hard ↑ / Easy ↓ scale. Each row has a name,
       a colour and a ⠿ handle: drag to reorder (or focus the handle and use ↑ ↓ keys). Layouts can
       optionally include their own `grades` (easiest → hardest), which are applied on load while
-      reusing matching IDs and keeping any unlisted grades that have logged boulders.
+      reusing matching IDs and keeping any unlisted grades that have boulders logged at the same gym.
     - **Change gym**: **Built-in gyms** (the one in use shows "✓ In use", or **Update**
       when a newer revision exists; others **Load**), and **Upload / Save file / Share** for layout
       files. Maps are designed externally (e.g. with AI) as JSON layout files rather than drawn
@@ -126,6 +136,8 @@ over weeks and months.
     colour stays, so logged routes don't change. Its dot and pin centre are split diagonally.
     Hold colours are an input method, the same at every gym, so they are stored in
     `settings.json`, **never in a gym file or layout**; loading a gym never changes them.
+  - **All gyms → Tracked gyms** (shown with two or more gyms, or one that is off): a switch per gym for whether it
+    counts in Progress (`settings.untracked`). Nothing is deleted; Climb is not affected.
   - **App → App settings**: Appearance System / Light / Dark (`settings.theme`).
   - A difficulty or hold colour used by logged boulders cannot be deleted; it can be renamed or
     recoloured.
@@ -135,7 +147,8 @@ over weeks and months.
     name): a matched wall keeps its id and history and just takes the new shape (**reshaped**);
     a new code is a **new wall** (`addedOn` = today once the gym has retired walls); a missing code
     is **removed** (retired if it has logged boulders, dropped otherwise). A different gym never
-    matches walls: all used walls are retired.
+    matches walls: all used walls are retired, and the old gym's name and grades move to `gym.pastGyms`.
+    Loading a gym from there again continues its history in Progress, on new walls.
   - **Layout updates**: built-in gyms carry a permanent `id` and a `revision`. Loading one stores
     `gym.source = { id, revision }`. When `js/gyms.js` ships a higher revision, Setup shows
     "New <gym> layout · n new walls · n reshaped · n removed" with **Update**, and the Setup tab
@@ -155,8 +168,8 @@ an attempt without a top. Tries count towards sessions but not tops.
 widens the grid if an older layout reaches past the current one. `addedOn` is only set once the
 gym has retired walls, so a first setup can still log earlier days.
 
-Out of scope for now (agreed with the owner, may come later): multiple gyms (the Setup list is
-already grouped per gym for it), a background image of
+Out of scope for now (agreed with the owner, may come later): several gyms loaded at once (there is one
+current gym; earlier ones only keep their history), a background image of
 the gym's own plan, attempt counts, notes, per-wall statistics, background image for the map.
 
 ---
@@ -177,11 +190,12 @@ Pure logic lives in `geometry.js` and `stats.js` so it can be unit tested in Nod
 | `js/updates.js` | The app's own update banner and sheet, identical to the starter template's. |
 | `js/backup.js` | The app's own Backup & restore bottom sheet and restore confirmation over the host's file pickers, copied from the starter template. |
 | `js/progress.js` | Progress screen: climbing frequency card, comparison tiles, SVG stacked bar chart, legend, details, table, tops by colour. |
+| `js/levels.js` | Progress cards comparing gyms by relative difficulty: grades side by side, level over time. Receives data; never reads the store. |
 | `js/map.js` | SVG renderer in grid units (`viewBox`): static map (Setup) or zoomable map with pan, pinch, number clusters and hit test (Climb); pin icon, static gym thumbnail (`mapThumb`). Receives data; never reads the store. |
 | `js/geometry.js` | Pure: snap to wall/grid, distance along a wall, side-by-side spread, clustering, the zoom that splits a number, polyline midpoint, wall extent. |
 | `js/stats.js` | Pure: routes on the wall for a day, per-grade counts, week/month buckets, summary, climbing frequency, chart axis scale, local date helpers. |
 | `js/dom.js` | `$`, `h()` element builder (text via `textContent`), toast, `attempt()` error wrapper, named swatch, `applyTheme()`. |
-| `js/gyms.js` | Built-in gym layouts (plain layout-file objects with `id` and `revision`) listed in Setup. |
+| `js/gyms.js` | Built-in gym layouts (plain layout-file objects with `id` and `revision`) listed in Setup; `store.js` also uses them to recognise the walls of older files. |
 | `js/store.js` | Loads/validates/saves `data/*.json`. The only module that calls `bridge.js`. |
 | `js/bridge.js` | App² bridge wrapper, copied from the starter template. Do not edit except to refresh it from the host. |
 
@@ -215,6 +229,13 @@ Every mutation builds the next state, writes it, and publishes it only if the wr
   "source": { "id": "rocktown", "revision": 1 }
 }
 ```
+**Which gym a boulder belongs to** follows from its wall: a wall of an earlier gym has that gym's `gymId`, a wall
+without one is the current gym's (`gym.id`: the built-in id or a generated one). `pastGyms` (optional) holds
+`{ id, name, source, gradeStyle, grades }` for each earlier gym with logged boulders. Read grades through
+`store.gradeOf(send)`, `gradeList(gymId)` and `allGrades(gymId)`: two gyms may share a grade id. Files from before 0.17
+have none of these; load works them out in memory (`assignGyms()`: built-in gyms by wall code, others together
+as "Earlier gym") and the next change to the gym saves them.
+
 `grades` order is the difficulty order, easiest first. A gym that grades with numbers has
 `"gradeStyle": "number"` (absent = colours) and grades with a `"number"` (their `color` is never drawn);
 the list can hold both kinds. Screens use `store.gradeList()` (to log with) and `store.allGrades()`
@@ -257,7 +278,7 @@ points per wall inside the grid, an optional name (trimmed, up to 60 characters)
 
 ### `data/settings.json`
 ```json
-{ "version": 1, "theme": "system",
+{ "version": 1, "theme": "system", "untracked": ["rocktown"],
   "holds": [{ "id": "h_blue", "name": "Blue", "color": "#2563eb" }] }
 ```
 `theme` is `system`, `light` or `dark` (anything else loads as `system`). `holds` are the

@@ -109,10 +109,10 @@ function since(date) {
 const holdColor = (id) => store.hold(id)?.color || null;
 const holdColor2 = (id) => store.hold(id)?.color2 || null;
 const holdsText = (id) => (store.hold(id) ? `${store.hold(id).name} holds` : null);   // null: logged before they were required
-const routeName = (s) => [holdsText(s.holdId), gradeLabel(store.grade(s.gradeId) || NO_GRADE)].filter(Boolean).join(' · ');
+const routeName = (s) => [holdsText(s.holdId), gradeLabel(store.gradeOf(s) || NO_GRADE)].filter(Boolean).join(' · ');
 /** How a boulder's pin looks: a colour grade is the ring's colour, a number grade stands on the pin. */
 const look = (s) => {
-  const g = store.grade(s.gradeId) || NO_GRADE;
+  const g = store.gradeOf(s) || NO_GRADE;
   return { ring: g.number ? 'var(--text)' : g.color, number: g.number || null, fill: holdColor(s.holdId), fill2: holdColor2(s.holdId) };
 };
 const icon = (s, result) => pinIcon({ ...look(s), result });
@@ -210,12 +210,14 @@ function renderMap(walls = store.wallsOn(day)) {
 
 /** Tops per colour on the shown day. Only counts: nothing here can be selected. */
 function renderPalette() {
-  const grades = store.gradeList();
-  const counts = new Map(gradeCounts(store.sendsOn(day), [...grades, NO_GRADE])
+  const gym = store.gymOn(day);
+  const grades = store.gradeList(gym);
+  const numbers = store.usesNumbers(gym);
+  const counts = new Map(gradeCounts(store.sendsOn(day).filter((s) => store.gymOf(s) === gym), [...grades, NO_GRADE])
     .map((r) => [r.grade.id, r.flash + r.sent]));
   const list = counts.get(null) ? [...grades, NO_GRADE] : grades;
-  $('palette').setAttribute('aria-label', store.usesNumbers() ? 'Tops per grade' : 'Tops per colour');
-  $('palette').replaceChildren(...list.map((g) => countSwatch(g, counts.get(g.id) || 0, store.usesNumbers())));
+  $('palette').setAttribute('aria-label', numbers ? 'Tops per grade' : 'Tops per colour');
+  $('palette').replaceChildren(...list.map((g) => countSwatch(g, counts.get(g.id) || 0, numbers)));
 }
 
 /** A route with its pin, and Sent / Tried for the shown day. A topped route can be sent again. */
@@ -448,7 +450,7 @@ function openEdit(key) {
     h('div', { class: 'swatch-grid', role: 'radiogroup', 'aria-label': 'Hold colour' }, ...store.colours('holds').map((c) =>
       namedSwatch(c, c.id === last.holdId, () => change(() => store.updateRoutes([key], { holdId: c.id }))))),
     difficultyLabel(),
-    h('div', { class: 'swatch-grid', role: 'radiogroup', 'aria-label': 'Difficulty' }, ...store.gradeList().map((g) =>
+    h('div', { class: 'swatch-grid', role: 'radiogroup', 'aria-label': 'Difficulty' }, ...store.gradeList(store.gymOf(last)).map((g) =>
       namedSwatch(g, g.id === last.gradeId, () => change(() => store.updateRoutes([key], { gradeId: g.id === last.gradeId ? null : g.id }))))),
     h('div', { class: 'scroll' }, ...[...logs].reverse().map((s) => h('div', { class: 'log-row' },
       h('span', { text: dayLabel(s.date) }),
@@ -477,7 +479,7 @@ function placeSheet() {
     h('span', { class: 'sheet-label', text: 'Holds' }),
     dots('Hold colour', store.colours('holds'), placing.holdId, (id) => { placing.holdId = id; }),
     difficultyLabel(),
-    dots('Difficulty', store.gradeList(), placing.gradeId, (id) => { placing.gradeId = placing.gradeId === id ? null : id; }),
+    dots('Difficulty', store.gradeList(store.gymOf(placing)), placing.gradeId, (id) => { placing.gradeId = placing.gradeId === id ? null : id; }),
     results(placing, [['flash', 'Flash'], ['sent', 'Sent'], ['tried', 'Tried']], saveNew, !placing.holdId));
 }
 
@@ -585,7 +587,12 @@ function openDay() {
   if (focus) leaveSheet();
   const today = localIso();
   const go = (iso) => { setDay(iso); openDay(); };
-  const rows = gradeCounts(store.sendsOn(day), [...store.allGrades(), NO_GRADE]);
+  // Grades of different gyms are never added up: a day at two gyms has a block for each.
+  const logged = store.sendsOn(day);
+  const blocks = store.gyms().map((g) => ({
+    name: g.name, rows: gradeCounts(logged.filter((s) => store.gymOf(s) === g.id), [...store.allGrades(g.id), NO_GRADE])
+  })).filter((b) => b.rows.length);
+  const rows = blocks.flatMap((b) => b.rows);
   const num = (n) => h('span', { class: n ? 'n' : 'n zero', text: String(n) });
   const sum = (key) => rows.reduce((a, r) => a + r[key], 0);
   const head = h('div', { class: 'sum-row head' }, h('span'), h('span'),
@@ -599,10 +606,12 @@ function openDay() {
       h('input', { type: 'date', class: 'field', id: 'day-input', 'aria-label': 'Choose day', value: day, max: today, onchange: (e) => { if (e.target.value) go(e.target.value); } }),
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Next day', text: '›', disabled: day >= today, onclick: () => go(addDays(day, 1)) })),
     rows.length
-      ? h('div', { class: 'summary' }, head, ...rows.map((r) => h('div', { class: 'sum-row' },
+      ? h('div', { class: 'summary' }, head, ...blocks.flatMap((b) => [
+        blocks.length > 1 ? h('p', { class: 'sheet-label', text: b.name }) : null,
+        ...b.rows.map((r) => h('div', { class: 'sum-row' },
         r.grade.number ? h('span') : h('span', { class: 'dot', style: `background:${r.grade.color}` }),
         h('span', { class: 'name', text: gradeLabel(r.grade) }),
-        num(r.flash), num(r.sent), num(r.tried))),
+        num(r.flash), num(r.sent), num(r.tried)))]),
       h('div', { class: 'sum-row total' }, h('span'), h('span', { text: `${tops} top${tops === 1 ? '' : 's'}` }),
         num(sum('flash')), num(sum('sent')), num(sum('tried'))))
       : h('p', { class: 'muted', text: 'Nothing logged on this day yet.' }));

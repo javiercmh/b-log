@@ -20,6 +20,14 @@ export function h(tag, props = {}, ...children) {
   return node;
 }
 
+/** Creates an SVG element with attributes, inside `parent` if given. */
+export function svg(name, attrs = {}, parent = null) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
 let toastTimer = null;
 
 /** Replaces alert(): a short message with an optional Undo action. */
