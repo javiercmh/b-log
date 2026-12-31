@@ -628,7 +628,7 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 .gym-tabs { overflow-x: auto; scrollbar-width: none; }
 .gym-tabs[hidden], .level-cards[hidden] { display: none; }
 .gym-tabs .seg { flex: 1 1 0; min-width: 104px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gym-tabs .seg:first-child { flex: 0 0 auto; min-width: 0; }
+#gym-tabs .seg:first-child { flex: 0 0 auto; min-width: 0; }
 .tiles.three { grid-template-columns: repeat(3, 1fr); }
 .level-cards { display: contents; }
 .level-scroll { overflow-x: auto; }

@@ -147,7 +147,7 @@ over weeks and months.
     name): a matched wall keeps its id and history and just takes the new shape (**reshaped**);
     a new code is a **new wall** (`addedOn` = today once the gym has retired walls); a missing code
     is **removed** (retired if it has logged boulders, dropped otherwise). A different gym never
-    matches walls: all used walls are retired, and the old gym's name and grades move to `gym.pastGyms`.
+    matches walls: all used walls are retired, and the old gym's name, grades and floor plan move to `gym.pastGyms`.
     Loading a gym from there again continues its history in Progress, on new walls.
   - **Layout updates**: built-in gyms carry a permanent `id` and a `revision`. Loading one stores
     `gym.source = { id, revision }`. When `js/gyms.js` ships a higher revision, Setup shows
@@ -165,7 +165,9 @@ an attempt without a top. Tries count towards sessions but not tops.
 
 **Wall history** (walls, not routes): the Climb map for a day shows the walls that stood on that day
 (`addedOn` ≤ day < `removedOn`, both optional) plus any wall with a boulder logged that day, and
-widens the grid if an older layout reaches past the current one. `addedOn` is only set once the
+widens the grid if an older layout reaches past the current one. A past day is drawn on the **floor plan of the gym
+climbed at**. A day at several gyms (today also after loading another one) has **gym tabs** above the palette; map, walls
+and counts only ever show one gym (`store.gymsOn()`, `gymPlan()`). The default is the current gym today, else the last climbed at. `addedOn` is only set once the
 gym has retired walls, so a first setup can still log earlier days.
 
 Out of scope for now (agreed with the owner, may come later): several gyms loaded at once (there is one
@@ -231,7 +233,7 @@ Every mutation builds the next state, writes it, and publishes it only if the wr
 ```
 **Which gym a boulder belongs to** follows from its wall: a wall of an earlier gym has that gym's `gymId`, a wall
 without one is the current gym's (`gym.id`: the built-in id or a generated one). `pastGyms` (optional) holds
-`{ id, name, source, gradeStyle, grades }` for each earlier gym with logged boulders. Read grades through
+`{ id, name, source, gradeStyle, grades, plan }` (`plan` = `{ cols, rows, outline, zones }`, absent before 0.17.1) for each earlier gym with logged boulders. Read grades through
 `store.gradeOf(send)`, `gradeList(gymId)` and `allGrades(gymId)`: two gyms may share a grade id. Files from before 0.17
 have none of these; load works them out in memory (`assignGyms()`: built-in gyms by wall code, others together
 as "Earlier gym") and the next change to the gym saves them.

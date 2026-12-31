@@ -94,6 +94,11 @@ function validZone(z) {
     && (z.color === undefined || z.color === null || isColor(z.color));
 }
 
+/** The floor plan kept of an earlier gym. */
+const planValid = (p) => p && typeof p === 'object' && Number.isInteger(p.cols) && Number.isInteger(p.rows)
+  && (p.outline === null || (Array.isArray(p.outline) && p.outline.every(isPoint)))
+  && (p.zones === null || (Array.isArray(p.zones) && p.zones.every(validZone)));
+
 export function validGym(g) {
   if (!g || typeof g !== 'object') return false;
   if (!Number.isInteger(g.cols) || !Number.isInteger(g.rows)) return false;
@@ -115,7 +120,8 @@ export function validGym(g) {
   const idOk = g.id === undefined || typeof g.id === 'string';
   const pastOk = g.pastGyms === undefined || (Array.isArray(g.pastGyms) && g.pastGyms.every((p) => p && typeof p === 'object'
     && typeof p.id === 'string' && (p.name === null || typeof p.name === 'string')
-    && Array.isArray(p.grades) && p.grades.every(gradeOk)));
+    && Array.isArray(p.grades) && p.grades.every(gradeOk)
+    && (p.plan === undefined || planValid(p.plan))));
   return idOk && pastOk && wallsOk && styleOk && g.grades.every(gradeOk) && holdsOk && outlineOk && zonesOk && nameOk && sourceOk;
 }
 
@@ -231,10 +237,32 @@ export function gyms() {
   ];
 }
 
-/** The gym whose grades a day is shown with: the current one today, else where the day's last boulder was. */
-export function gymOn(date) {
-  const last = date < localIso() ? sendsOn(date).at(-1) : null;
-  return last ? gymOf(last) : currentId();
+/**
+ * The gyms a day can be shown with, the default first: on a past day those climbed at, latest first (without
+ * boulders the one loaded then); today the current gym, then any other climbed at.
+ */
+export function gymsOn(date) {
+  const climbed = [...new Set(sendsOn(date).map(gymOf).reverse())];
+  if (date >= localIso()) return [...new Set([currentId(), ...climbed])];
+  if (climbed.length) return climbed;
+  const stood = gym.walls.find((w) => stoodOn(w, date));
+  return [stood ? gymOfWall(stood.id) : currentId()];
+}
+
+/** A gym's name, as its owner calls it. */
+export const gymName = (id) => gymById(id).name || 'Unnamed gym';
+
+const planOf = ({ cols, rows, outline, zones }) => ({ cols, rows, outline: outline || null, zones: zones || null });
+
+/**
+ * A gym's floor plan as { name, cols, rows, outline, zones }. An earlier gym without a kept plan (left before
+ * 0.17.1) has its built-in one, else none: just its walls.
+ */
+export function gymPlan(id) {
+  const g = gymById(id);
+  if (g === gym) return { name: gym.name, ...planOf(gym) };
+  const plan = g.plan || BUILT_IN_GYMS.find((b) => isFrom(g, b));
+  return { name: g.name, ...planOf(plan || { cols: MIN_GRID, rows: MIN_GRID }) };
 }
 
 /** The grade a boulder was logged with, as its own gym has it. */
@@ -421,11 +449,17 @@ export function activeWalls() { return gym.walls.filter((w) => !isRetired(w)); }
 /** True once a gym layout (walls or an outline) is loaded; false on a fresh install. */
 export function hasGym() { return activeWalls().length > 0 || Boolean(gym.outline); }
 
-/** Walls that stood on `date`, plus any wall with a boulder logged that day. */
-export function wallsOn(date) {
+const stoodOn = (w, date) => !(w.addedOn && w.addedOn > date) && !(w.removedOn && w.removedOn <= date);
+
+/**
+ * One gym's walls that stood on `date`, plus any of its walls with a boulder logged that day. Never walls of
+ * two gyms: they stand on different floors.
+ */
+export function wallsOn(date, gymId = gymsOn(date)[0]) {
   const used = new Set(sendsOn(date).map((s) => s.wallId));
-  return gym.walls.filter((w) => used.has(w.id)
-    || (!(w.addedOn && w.addedOn > date) && !(w.removedOn && w.removedOn <= date)));
+  // An earlier gym's walls were still there on the day it was left.
+  const lastDay = (w) => w.gymId && w.removedOn === date && !(w.addedOn > date);
+  return gym.walls.filter((w) => gymOfWall(w.id) === gymId && (used.has(w.id) || stoodOn(w, date) || lastDay(w)));
 }
 
 function newWallDates() {
@@ -634,7 +668,7 @@ export function isFromBuiltIn(builtIn) {
  * When the layout is a new version of the same gym, walls are matched by code (else name): a matched
  * wall keeps its id and history and only takes the new shape. Unmatched walls with logged boulders are
  * retired (kept for the history); unused ones are dropped.
- * A different gym takes its place: the old one moves to `pastGyms` with its grades if it has logged
+ * A different gym takes its place: the old one moves to `pastGyms` with its grades and floor plan if it has logged
  * boulders, and loading a gym from there again continues its history (on new walls).
  * When the layout includes grades, existing grade IDs matching by name are reused, and any unlisted
  * grades logged at the same gym are kept so history stays intact. The layout also sets colours or numbers,
@@ -718,7 +752,7 @@ export function importLayout(layout) {
   if (!same) {
     pastGyms = (gym.pastGyms || []).filter((p) => p.id !== id);
     if (sends.some((s) => gymOf(s) === leaving)) {
-      pastGyms.push({ id: leaving, name: gym.name || null, source: gym.source || null, gradeStyle: gym.gradeStyle, grades: gym.grades });
+      pastGyms.push({ id: leaving, name: gym.name || null, source: gym.source || null, gradeStyle: gym.gradeStyle, grades: gym.grades, plan: planOf(gym) });
     }
   }
 

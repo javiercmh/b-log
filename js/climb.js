@@ -83,6 +83,32 @@ export function refreshToday() {
   render();
 }
 
+let gymPick = null;   // the gym chosen for a day at several gyms, as { day, id, current: the gym loaded then }
+
+/** The gym on the map: the chosen one while that choice still applies, else the day's default. */
+function shownGym() {
+  const gyms = store.gymsOn(day);
+  const valid = gymPick?.day === day && gymPick.current === store.gym.id && gyms.includes(gymPick.id);
+  return valid ? gymPick.id : gyms[0];
+}
+
+/** Which gym to show, on a day at more than one. */
+function renderGymTabs() {
+  const gyms = store.gymsOn(day);
+  const now = shownGym();
+  const focused = $('day-gyms').contains(document.activeElement);
+  $('day-gyms').replaceChildren(...(gyms.length < 2 ? [] : gyms).map((id) => h('button', {
+    type: 'button', class: id === now ? 'seg active' : 'seg', 'aria-pressed': String(id === now), title: store.gymName(id), text: store.gymName(id),
+    onclick: () => {
+      if (focus) leaveSheet();
+      gymPick = { day, id, current: store.gym.id };
+      openWall = null;
+      render();
+    }
+  })));
+  if (focused) $('day-gyms').querySelector('.active')?.focus({ preventScroll: true });
+}
+
 function setDay(iso) {
   if (focus) leaveSheet();
   const today = localIso();
@@ -151,7 +177,7 @@ export function render() {
   $('day-prev').hidden = $('day-next').hidden = !past;
   $('day-btn').disabled = $('day-prev').disabled = $('day-next').disabled = Boolean(placing);
 
-  const walls = store.wallsOn(day);
+  const walls = store.wallsOn(day, shownGym());
   const hasWalls = walls.length > 0 || store.activeWalls().length > 0;
   $('climb-empty').hidden = hasWalls;
   $('climb-main').hidden = !hasWalls;
@@ -161,14 +187,16 @@ export function render() {
   shown = routesOn(store.sends, day, today).filter((r) => wallIds.has(r.last.wallId));
   if (openWall && !wallIds.has(openWall)) openWall = null;
 
+  renderGymTabs();
   renderPalette();
   renderWallPanel();
   // An open wall or a pin being placed gets the room of the palette.
   $('palette').hidden = Boolean(openWall || placing || focus?.key);
+  $('day-gyms').hidden = $('palette').hidden || !$('day-gyms').childElementCount;
   renderMap(walls);
 }
 
-function renderMap(walls = store.wallsOn(day)) {
+function renderMap(walls = store.wallsOn(day, shownGym())) {
   // Once something is logged on the shown day, the routes of other days step back.
   const started = shown.some((r) => r.onDay);
   const selected = focus?.key && shown.find((r) => r.key === focus.key);
@@ -179,17 +207,18 @@ function renderMap(walls = store.wallsOn(day)) {
   drawnAim = at.get(aimKey) || null;
 
   // Walls of an older layout can reach past the current grid.
-  const ext = wallExtent([...walls, { points: store.gym.outline || [] }]);
+  const plan = store.gymPlan(shownGym());
+  const ext = wallExtent([...walls, { points: plan.outline || [] }]);
   const used = new Set(store.sends.filter((s) => s.date <= day).map((s) => s.wallId));
   const occupied = new Set(shown.map((r) => r.last.wallId));
   const latest = [...shown].sort((a, b) => b.last.date.localeCompare(a.last.date))[0];
 
   map.render({
-    cols: Math.max(store.gym.cols, ext.cols),
-    rows: Math.max(store.gym.rows, ext.rows),
-    gymName: store.gym.name,
-    outline: store.gym.outline,
-    zones: store.gym.zones,
+    cols: Math.max(plan.cols, ext.cols),
+    rows: Math.max(plan.rows, ext.rows),
+    gymName: plan.name,
+    outline: plan.outline,
+    zones: plan.zones,
     walls,
     openWall,
     newWalls: new Set(walls.filter((w) => used.has(w.id) && !occupied.has(w.id)).map((w) => w.id)),
@@ -210,7 +239,7 @@ function renderMap(walls = store.wallsOn(day)) {
 
 /** Tops per colour on the shown day. Only counts: nothing here can be selected. */
 function renderPalette() {
-  const gym = store.gymOn(day);
+  const gym = shownGym();
   const grades = store.gradeList(gym);
   const numbers = store.usesNumbers(gym);
   const counts = new Map(gradeCounts(store.sendsOn(day).filter((s) => store.gymOf(s) === gym), [...grades, NO_GRADE])
@@ -275,7 +304,7 @@ function handleTap(p, badgeWall) {
     map.focus(store.wall(badgeWall).points);
     return;
   }
-  const near = snapToWall(p, store.wallsOn(day), TOUCH / map.pixels());
+  const near = snapToWall(p, store.wallsOn(day, shownGym()), TOUCH / map.pixels());
   if (hits.length) {
     const { items } = hits[0];
     if (items.length === 1) openRoute(items[0]);
@@ -503,7 +532,7 @@ function grabPin(p) {
 }
 
 /** The wall spot a pin dragged or tapped to `p` goes to. */
-const wallSpot = (p) => snapToWall(p, store.wallsOn(day), 60 / map.pixels());
+const wallSpot = (p) => snapToWall(p, store.wallsOn(day, shownGym()), 60 / map.pixels());
 
 function movePin(p) {
   const spot = wallSpot(p);
