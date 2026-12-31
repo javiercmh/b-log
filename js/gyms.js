@@ -75,7 +75,7 @@ export const BUILT_IN_GYMS = [
     format: 'b-log-layout',
     version: 1,
     id: 'boulder-monkeys',
-    revision: 1,
+    revision: 2,
     name: 'Boulder Monkeys Wien',
     cols: 44,
     rows: 81,
@@ -85,6 +85,8 @@ export const BUILT_IN_GYMS = [
     // Traced from the gym's "Schraubplan" (January 2027), turned a quarter clockwise so it stands
     // upright: the plan's left end is at the top, its bottom edge (entrance) on the left.
     // 1 grid unit = 12 px of the 1080 px wide plan, roughly 0.85 m. Walls follow the climbing face.
+    // MW2 is the wheel, a round board on the inner wall. The back of Apex has no holds upstairs (Wukong's
+    // was not seen in photos); below the Traverse is the children's cave, which the Schraubplan leaves out.
     outline: [[32, 0], [32, 62], [44, 62], [44, 81], [15, 81], [15, 31], [0, 28], [3, 12], [3, 0]],
     zones: [
       // Main hall: King Louie to Big Foot, Apex + Wukong, Traverse, Monkey-Wheel
@@ -103,9 +105,9 @@ export const BUILT_IN_GYMS = [
       { code: 'BF', name: 'Big Foot', color: '#e64f43', labelPos: [27.5, 51], points: [[31, 42], [31, 44], [30, 48], [31, 53], [30, 60], [28, 60]] },
       { code: 'AP', name: 'Apex', color: '#b38d70', labelPos: [23.5, 30], points: [[17, 19], [21, 28], [21, 32], [20, 35], [20, 38], [22, 39], [22, 43]] },
       { code: 'WU', name: 'Wukong', color: '#6f3541', labelPos: [23, 50], points: [[22, 43], [22, 44], [20, 45], [20, 52], [21, 54], [21, 60], [23, 60]] },
-      { code: 'TR', name: 'Traverse', color: '#88c3dc', labelPos: [14, 44], points: [[17, 29], [17, 58], [18, 61], [18, 67]] },
+      { code: 'TR', name: 'Traverse (upper floor)', color: '#88c3dc', labelPos: [14, 44], points: [[17, 29], [17, 58], [18, 61], [18, 67]] },
       { code: 'MW', name: 'Monkey-Wheel', color: '#8fa045', labelPos: [4.5, 23], points: [[17, 29], [2, 26], [3, 19], [5, 17]] },
-      { code: 'MW2', name: 'Monkey-Wheel (inner wall)', color: '#8fa045', labelPos: [9.5, 21.5], points: [[12, 24], [7, 24]] },
+      { code: 'MW2', name: 'Boulder Monkey Wheel', color: '#8fa045', labelPos: [9.5, 21.5], points: [[12, 24], [7, 24]] },
       { code: 'SI', name: 'Silberrücken', color: '#006f6b', labelPos: [27, 76.5], points: [[28, 71], [28, 73], [31, 74], [31, 79], [28, 80]] },
       { code: 'TO', name: 'Top Out + Höhle', color: '#1ba1a1', labelPos: [18.5, 74], points: [[20, 68], [20, 71], [23, 71], [24, 72], [24, 74], [21, 76], [19, 71], [19, 68], [17, 68], [17, 74], [16, 76], [16, 80]] },
       { code: 'TB', name: 'Tensionboard', color: '#e6d5c1', labelPos: [39, 76], points: [[42, 74], [42, 78]] }
