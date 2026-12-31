@@ -314,6 +314,8 @@ real climbing data.
   chart always pairs them with names: legend, tap details and the table view. Results are told
   apart by shape (⚡ badge = flash, solid ring = sent, dashed ring = tried), never by colour alone.
 - UI language is English. No `alert()`/`confirm()`; use the toast and inline hints.
+- **New files**: list every new file the app loads in `manifest.json`, under both `files` and `managedFiles`. App²
+  installs nothing else, and one missing module keeps the whole app from starting (`tests/manifest.test.mjs` checks this).
 - **Built-in gym changes**: bump the gym's `revision` in `js/gyms.js` whenever its layout changes,
   so installs offer the update. Never change a gym's `id`, and keep a wall's `code` when you
   reshape or rename it (a new code = a new wall; a dropped code = a removed wall).
