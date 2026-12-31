@@ -17,7 +17,10 @@
   --danger: #dc2626;
   --ok: #15803d;
   --swatch-ring: rgba(0, 0, 0, 0.14);
-  --tabbar-h: 64px;
+  --tabbar-bg: rgba(255, 255, 255, 0.82);
+  --tabbar-active: rgba(71, 99, 126, 0.14);
+  --tabbar-line: rgba(0, 0, 0, 0.13);
+  --tabbar-shadow: 0 4px 10px rgba(0, 0, 0, 0.08), 0 12px 28px rgba(0, 0, 0, 0.14);
   --radius: 16px;
   color-scheme: light;
 }
@@ -40,6 +43,10 @@
     --swatch-ring: rgba(255, 255, 255, 0.3);
     --accent: #8fb1cf;
     --on-accent: #0f1720;
+    --tabbar-bg: rgba(56, 58, 64, 0.78);
+    --tabbar-active: rgba(10, 11, 13, 0.66);
+    --tabbar-line: rgba(255, 255, 255, 0.16);
+    --tabbar-shadow: 0 4px 6px rgba(0, 0, 0, 0.18), 0 10px 28px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
 }
@@ -59,6 +66,10 @@
   --swatch-ring: rgba(255, 255, 255, 0.3);
   --accent: #8fb1cf;
   --on-accent: #0f1720;
+  --tabbar-bg: rgba(56, 58, 64, 0.78);
+  --tabbar-active: rgba(10, 11, 13, 0.66);
+  --tabbar-line: rgba(255, 255, 255, 0.16);
+  --tabbar-shadow: 0 4px 6px rgba(0, 0, 0, 0.18), 0 10px 28px rgba(0, 0, 0, 0.35);
   color-scheme: dark;
 }
 
@@ -72,6 +83,9 @@
   --sa-right: max(env(safe-area-inset-right, 0px), var(--app-inset-right));
   --sa-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-inset-bottom));
   --sa-left: max(env(safe-area-inset-left, 0px), var(--app-inset-left));
+  /* The floating tab bar: its gap to the screen edge, and the height it covers with that gap. */
+  --tabbar-gap: max(10px, calc(var(--sa-bottom) - 6px));
+  --tabbar-h: calc(62px + var(--tabbar-gap));
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -85,7 +99,7 @@ body {
   padding:
     max(12px, var(--sa-top))
     max(14px, var(--sa-right))
-    calc(var(--tabbar-h) + 20px + var(--sa-bottom))
+    calc(var(--tabbar-h) + 20px)
     max(14px, var(--sa-left));
 }
 
@@ -198,7 +212,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* Climb fills the screen: the map takes what the palette and the open wall leave. */
-#pane-climb.active { height: calc(100dvh - max(12px, var(--sa-top)) - var(--tabbar-h) - 8px - var(--sa-bottom)); margin-bottom: -12px; min-height: 480px; gap: 8px; }
+#pane-climb.active { height: calc(100dvh - max(12px, var(--sa-top)) - var(--tabbar-h) - 8px); margin-bottom: -12px; min-height: 480px; gap: 8px; }
 #climb-main { flex: 1; min-height: 0; gap: 8px; }
 #climb-main > * { flex: 0 0 auto; }
 #climb-main > .climb-map-card { flex: 1 1 0; min-height: 0; position: relative; padding: 4px; overflow: hidden; }
@@ -522,7 +536,7 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 /* --- Toast & tab bar --- */
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(var(--tabbar-h) + 8px + var(--sa-bottom));
+  bottom: calc(var(--tabbar-h) + 8px);
   width: min(92vw, 520px); display: flex; align-items: center; justify-content: space-between; gap: 12px;
   background: var(--text); color: var(--bg); padding: 10px 12px 10px 16px; border-radius: 14px;
   font-size: 0.9rem; z-index: 20; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
@@ -537,22 +551,26 @@ body:has(#toast:not([hidden])):has(#wall-panel[hidden]) .map-fit { bottom: calc(
 }
 @media (prefers-reduced-motion: reduce) { .toast, .toast[hidden], .map-fit { transition: none; } }
 .toast-action { border: none; background: none; color: var(--accent); font-weight: 800; min-height: 40px; padding: 0 8px; }
+/* A compact capsule that floats above the page, as in LingoMage: solid icons, the current tab in its own pill. */
 .tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex;
-  height: calc(var(--tabbar-h) + var(--sa-bottom)); padding: 0 var(--sa-right) var(--sa-bottom) var(--sa-left);
-  background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(12px);
-  border-top: 1px solid var(--border);
+  position: fixed; left: 16px; right: 16px; bottom: var(--tabbar-gap); z-index: 10; display: flex;
+  max-width: 300px; height: 62px; margin: 0 auto; padding: 4px; border: 1px solid var(--tabbar-line); border-radius: 31px;
+  background: var(--tabbar-bg); box-shadow: var(--tabbar-shadow);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
 }
 .tab {
-  position: relative; flex: 1; border: none; background: none; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 4px; font-size: 0.75rem; font-weight: 600; color: var(--muted);
+  position: relative; flex: 1; min-width: 0; border: none; border-radius: 27px; background: none; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600;
+  color: var(--text); transition: color 0.18s, background 0.18s;
 }
-.tab-ico { display: flex; align-items: center; justify-content: center; width: 56px; height: 30px; border-radius: 15px; transition: background 0.15s; }
-.tab-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.tab-ico .f { fill: currentColor; stroke: none; }
-.tab.active { color: var(--text); }
-.tab.active .tab-ico { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
-.tab.has-dot::after { content: ''; position: absolute; top: 9px; left: calc(50% + 14px); width: 9px; height: 9px; border-radius: 50%; background: var(--danger); border: 2px solid var(--surface); }
+.tab-ico { display: flex; }
+.tab-ico svg { width: 25px; height: 25px; fill: currentColor; }
+.tab.active { background: var(--tabbar-active); color: var(--accent); }
+.tab:active { transform: scale(0.95); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tab.has-dot::after { content: ''; position: absolute; top: 5px; left: calc(50% + 9px); width: 10px; height: 10px; border-radius: 50%; background: var(--danger); border: 2px solid var(--surface); }
+/* Hidden while the on-screen keyboard is open. */
+body.kb .tabbar { display: none; }
 
 /* Zoomable Climb map: a number stands for routes too close to show apart. */
 .pin-count-bg { fill: var(--text); stroke: var(--surface-solid); }

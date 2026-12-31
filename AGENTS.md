@@ -184,7 +184,7 @@ Pure logic lives in `geometry.js` and `stats.js` so it can be unit tested in Nod
 
 | File | Responsibility |
 | :--- | :--- |
-| `index.html` | Shell: three panes (`#pane-climb`, `#pane-progress`, `#pane-setup` with `#setup-home` list and `#setup-page` sub-pages), the log/edit `<dialog id="sheet">`, the add-a-gym `<dialog id="gym-sheet">`, toast, tab bar (inline SVG icons). |
+| `index.html` | Shell: three panes (`#pane-climb`, `#pane-progress`, `#pane-setup` with `#setup-home` list and `#setup-page` sub-pages), the log/edit `<dialog id="sheet">`, the add-a-gym `<dialog id="gym-sheet">`, toast, floating tab bar in LingoMage's style (inline solid SVG icons; `--tabbar-h` is the height it covers; hidden while typing via `body.kb`). |
 | `css/style.css` | Light/dark tokens (`prefers-color-scheme`, overridden by `:root[data-theme]`), `--sa-*` safe-area tokens, map, sheet, setup, chart styles. |
 | `js/app.js` | Entry point: loads the store, applies the theme, shows the damaged-file banner, tab switching, day rollover on `visibilitychange`. |
 | `js/back.js` | Android Back: the one history entry kept while the app is away from its start screen. |

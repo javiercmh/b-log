@@ -13,7 +13,12 @@ let current = 'climb';
 function show(name) {
   current = name;
   if (name !== 'climb') climb.leave();
-  for (const tab of document.querySelectorAll('.tab')) tab.classList.toggle('active', tab.dataset.pane === name);
+  for (const tab of document.querySelectorAll('.tab')) {
+    const active = tab.dataset.pane === name;
+    tab.classList.toggle('active', active);
+    if (active) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
   for (const pane of document.querySelectorAll('.pane')) pane.classList.toggle('active', pane.id === `pane-${name}`);
   if (name === 'setup') setup.openPage(null);
   else screens[name].render();
@@ -37,6 +42,27 @@ progress.init();
 setup.init();
 
 for (const tab of document.querySelectorAll('.tab')) tab.onclick = () => show(tab.dataset.pane);
+
+// The floating tab bar hides while the on-screen keyboard is open. App² reports the keyboard on Android;
+// elsewhere a clearly lower viewport at the same width means it is open.
+let hostReportsKeyboard = false;
+let fullHeight = window.visualViewport?.height || window.innerHeight;
+let fullWidth = window.innerWidth;
+window.addEventListener('app2:insets', (e) => {
+  if (typeof e.detail?.imeVisible !== 'boolean') return;
+  hostReportsKeyboard = true;
+  document.body.classList.toggle('kb', e.detail.imeVisible);
+});
+function checkKeyboard() {
+  if (hostReportsKeyboard) return;
+  const height = window.visualViewport?.height || window.innerHeight;
+  const turned = Math.abs(window.innerWidth - fullWidth) > 80;
+  const open = !turned && fullHeight - height > 120 && Boolean(document.activeElement?.matches('input, textarea'));
+  document.body.classList.toggle('kb', open);
+  if (!open) { fullHeight = height; fullWidth = window.innerWidth; }
+}
+window.visualViewport?.addEventListener('resize', checkKeyboard);
+window.addEventListener('resize', checkKeyboard);
 
 window.addEventListener('app2:open-settings', () => {
   show('setup');
