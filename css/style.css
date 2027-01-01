@@ -619,7 +619,7 @@ body.kb .tabbar { display: none; }
 .pull-update-indicator { position: fixed; z-index: 40; top: max(env(safe-area-inset-top), var(--app-inset-top, 0px)); left: calc(50% - 14px); width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; background: var(--surface-solid); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .pull-update-indicator { transform: translateY(36px) !important; } }
 
-/* Number grades: neutral circles with the number inside (palette, sheets), the number on a pin. */
+/* Number and Font grades: neutral circles with the grade inside (palette, sheets), the number on a pin. */
 .nsw.num .nsw-dot, .dots.nums .dot-btn {
   display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--text);
   font-weight: 800; font-variant-numeric: tabular-nums;
@@ -628,6 +628,8 @@ body.kb .tabbar { display: none; }
 .palette .nsw.num .nsw-dot { width: 30px; height: 30px; }
 .dots.nums { grid-template-columns: repeat(auto-fit, minmax(30px, 1fr)); gap: 8px 4px; }
 .dots.nums .dot-btn { padding: 0; font-size: 0.92rem; }
+.nsw.num .nsw-dot.long, .dots.nums .dot-btn.long { font-size: 0.74rem; letter-spacing: -0.02em; }   /* 6A+ */
+.palette .nsw.num .nsw-dot:not(.long) { font-size: 0.86rem; }
 .pin-number { font-weight: 800; paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
 .stepper { display: flex; align-items: center; gap: 12px; }
 .stepper output { min-width: 1.6em; text-align: center; font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }

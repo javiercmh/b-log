@@ -64,9 +64,9 @@ export function attempt(fn) {
 export const paint = (c) => (c.color2 ? `linear-gradient(135deg, ${c.color} 50%, ${c.color2} 50%)` : c.color);
 
 /** A grade's (or hold colour's) name standing on its own: a number needs the word. */
-export const gradeLabel = (g) => (g.number ? `Grade ${g.number}` : g.name);
+export const gradeLabel = (g) => (g.number && /^\d+$/.test(g.name) ? `Grade ${g.name}` : g.name);
 
-/** A colour as a dot with its name below, or a number grade in a neutral circle, to choose it. */
+/** A colour as a dot with its name below, or a number or Font grade in a neutral circle, to choose it. */
 export function namedSwatch(colour, checked, onClick) {
   return h('button', {
     type: 'button',
@@ -75,19 +75,19 @@ export function namedSwatch(colour, checked, onClick) {
     'aria-checked': String(checked),
     'aria-label': gradeLabel(colour),
     onclick: onClick
-  }, ...swatchParts(colour, colour.number));
+  }, ...swatchParts(colour, colour.number && colour.name));
 }
 
 /** The same to read only, with the number of tops as a badge. In a row of `numbers`, "No rating" is a dash. */
 export function countSwatch(colour, count, numbers = false) {
   return h('div', { class: numbers ? 'nsw num' : 'nsw', role: 'img', 'aria-label': `${gradeLabel(colour)}, ${count} topped` },
-    ...swatchParts(colour, numbers ? colour.number || '–' : null, count));
+    ...swatchParts(colour, numbers ? (colour.number ? colour.name : '–') : null, count));
 }
 
 /** `inside`: what a neutral circle shows instead of the colour and the name below it. */
 function swatchParts(colour, inside, badge = 0) {
   return [
-    h('span', { class: 'nsw-dot', ...(inside ? { text: String(inside) } : { style: `background:${paint(colour)}` }) },
+    h('span', { class: String(inside || '').length > 2 ? 'nsw-dot long' : 'nsw-dot', ...(inside ? { text: String(inside) } : { style: `background:${paint(colour)}` }) },
       badge ? h('span', { class: 'count-badge', 'aria-hidden': 'true', text: String(badge) }) : null),
     inside ? null : h('span', { class: 'nsw-name', 'aria-hidden': 'true', text: colour.name })
   ];

@@ -247,6 +247,7 @@ test('every built-in gym is a valid layout', async () => {
     assert.equal(exported.zones.length, g.zones.length);
     assert.deepEqual(exported.grades, g.grades);
     assert.equal(exported.gradeNumbers, g.gradeNumbers);
+    assert.equal(exported.gradeFont, g.gradeFont);
     store.restoreLayout(r.previous);
   }
 });
@@ -513,21 +514,21 @@ test('switching to numbers and back keeps both lists and the logged grades', () 
   const w = store.addWall('Slab', [[0, 0], [4, 0]]);
   store.addSend({ date: localIso(), gradeId: 'g_red', wallId: w.id, x: 1, y: 0, result: 'sent' });
   const colours = structuredClone(store.gradeList());
-  store.setGradeStyle(true);
+  store.setGradeStyle('number');
   store.load();
   assert.ok(store.usesNumbers());
   assert.deepEqual(names(store.gradeList()), ['1', '2', '3', '4', '5']);
   assert.equal(store.gradeOf(store.sends[0]).name, 'Red');
   assert.equal(store.allGrades().at(-1).number, 5);
   const five = store.gradeList()[4].id;
-  store.setGradeStyle(false);
+  store.setGradeStyle('colour');
   assert.deepEqual(store.gradeList(), colours);
-  store.setGradeStyle(true);
+  store.setGradeStyle('number');
   assert.equal(store.gradeList()[4].id, five);
 });
 
 test('the hardest number can change, but never drops a logged grade', () => {
-  store.setGradeStyle(true);
+  store.setGradeStyle('number');
   store.setGradeNumbers(11);
   assert.deepEqual(names(store.gradeList()).slice(-2), ['10', '11']);
   const w = store.addWall('Slab', [[0, 0], [4, 0]]);
@@ -562,7 +563,7 @@ test('an update of a built-in gym keeps the grade style chosen in Setup; another
     id, revision, name: id, cols: 8, rows: 8, grades: [{ name: 'Blue', color: '#2563eb' }], walls: [{ code: 'A', name: 'A', points: [[1, 1], [1, 5]] }]
   }));
   store.importLayout(colourGym(1));
-  store.setGradeStyle(true);
+  store.setGradeStyle('number');
   store.setGradeNumbers(6);
   store.importLayout(colourGym(2));
   assert.ok(store.usesNumbers());
@@ -570,6 +571,27 @@ test('an update of a built-in gym keeps the grade style chosen in Setup; another
   store.importLayout(colourGym(1, 'd'));
   assert.equal(store.usesNumbers(), false);
   assert.deepEqual(names(store.gradeList()), ['Blue']);
+});
+
+test('Font grades: load, export, a hardest grade, and apart from numbers', () => {
+  const fontGym = (gradeFont) => store.parseLayout(JSON.stringify({
+    name: 'Font', cols: 8, rows: 8, gradeFont, walls: [{ name: 'Cave', points: [[1, 1], [1, 5]] }]
+  }));
+  store.importLayout(fontGym('6B+'));
+  store.load();
+  assert.equal(store.gradeStyle(), 'font');
+  assert.deepEqual(names(store.gradeList()), ['4', '5A', '5B', '5C', '6A', '6A+', '6B', '6B+']);
+  assert.equal(store.layoutFile().gradeFont, '6B+');
+  store.setGradeNumbers(9);
+  assert.equal(store.gradeList().at(-1).name, '6C');
+  store.setGradeNumbers(19);   // past 8A+
+  assert.equal(store.gradeList().length, 9);
+  const ids = store.gradeList().map((g) => g.id);
+  store.setGradeStyle('number');
+  assert.ok(store.gradeList().every((g) => !g.font));
+  store.setGradeStyle('font');
+  assert.deepEqual(store.gradeList().map((g) => g.id), ids);
+  for (const bad of ['6D', '9A', 7]) assert.throws(() => fontGym(bad));
 });
 
 // --- Several gyms ---
@@ -592,12 +614,12 @@ test('each gym keeps its own grades, and going back continues its history', () =
   store.importLayout(builtIn('rocktown'));
   const yellow = log('Yellow');
   store.importLayout(builtIn('boulder-monkeys'));
-  const five = log('5');
+  const sixA = log('6A');
   store.load();
   assert.deepEqual(gymNames(), ['Boulder Monkeys Wien 1', 'RockTown Kaiserslautern 1']);
   assert.equal(store.gymOf(yellow), 'rocktown');
   assert.equal(store.gradeOf(yellow).name, 'Yellow');
-  assert.equal(store.gradeOf(five).number, 5);
+  assert.equal(store.gradeOf(sixA).name, '6A');
   assert.deepEqual(names(store.gradeList('rocktown')), ['Blue', 'Green', 'Red', 'Yellow', 'Black', 'White']);
   assert.equal(store.usesNumbers('rocktown'), false);
 
@@ -644,7 +666,7 @@ test('older files: walls of an earlier built-in gym are recognised, without writ
   store.importLayout(builtIn('rocktown'));
   const yellow = log('Yellow', '2026-12-01');
   store.importLayout(builtIn('boulder-monkeys'));
-  log('5');
+  log('6A');
   asBefore017();
   const text = files.get(store.FILES.gym);
   store.load();
@@ -751,7 +773,7 @@ test('a day at two gyms can be shown with either, never with both', () => {
   assert.deepEqual(store.gymsOn(localIso()), ['boulder-monkeys', 'rocktown']);
   assert.equal(store.wallsOn(localIso()).length, 11);
   assert.equal(store.wallsOn(localIso(), 'rocktown').length, 10);
-  log('5', yesterday);
+  log('6A', yesterday);
   assert.deepEqual(store.gymsOn(yesterday), ['boulder-monkeys', 'rocktown']);
   assert.ok(store.wallsOn(yesterday).every((w) => !w.gymId));
   assert.ok(store.wallsOn(yesterday, 'rocktown').every((w) => w.gymId === 'rocktown'));
@@ -767,7 +789,7 @@ test('an earlier gym keeps all its walls, and going back brings them and their b
   const before = store.activeWalls().map((w) => w.id);
   store.importLayout(builtIn('boulder-monkeys'));
   assert.deepEqual(codes(store.wallsOn(yellow.date)), allCodes('rocktown'));
-  log('5');
+  log('6A');
   for (let i = 0; i < 3; i++) {
     const r = store.importLayout(builtIn('rocktown'));
     assert.equal(r.added, 0);
@@ -813,7 +835,7 @@ test('a day without boulders shows the gym loaded then, also after going back', 
   store.importLayout(builtIn('rocktown'));
   log('Yellow', day(20));
   store.importLayout(builtIn('boulder-monkeys'));
-  log('5', day(8));
+  log('6A', day(8));
   store.importLayout(builtIn('rocktown'));
   // As if Boulder Monkeys had been loaded from 10 to 5 days ago.
   const g = JSON.parse(files.get(store.FILES.gym));
@@ -821,4 +843,64 @@ test('a day without boulders shows the gym loaded then, also after going back', 
   files.set(store.FILES.gym, JSON.stringify(g));
   store.load();
   assert.deepEqual([15, 7, 3].map((n) => gymOn(day(n))), ['rocktown', 'boulder-monkeys', 'rocktown']);
+});
+
+// --- Boulder Monkeys revision 3: the map upside down, Font grades instead of 1–9 ---
+
+/** The layout as revision 2 had it. */
+function monkeys2() {
+  const { gradeFont, regraded, ...g } = structuredClone(BUILT_IN_GYMS.find((x) => x.id === 'boulder-monkeys'));
+  const turn = ([x, y]) => [g.cols - x, g.rows - y];
+  const shape = (s) => ({ ...s, points: s.points.map(turn), ...(s.labelPos ? { labelPos: turn(s.labelPos) } : {}) });
+  return store.parseLayout(JSON.stringify({
+    ...g, revision: 2, gradeNumbers: 9, outline: g.outline.map(turn), zones: g.zones.map(shape), walls: g.walls.map(shape)
+  }));
+}
+const at = (id) => { const s = store.sends.find((x) => x.id === id); return [s.x, s.y]; };
+/** A boulder on King Louie, graded 5, where revision 2 had it. */
+const logOld = () => store.addSend({
+  date: localIso(), gradeId: store.gradeList()[4].id, wallId: store.activeWalls().find((w) => w.code === 'KL').id, x: 28.03, y: 8.5, result: 'sent'
+});
+
+test('the turned map takes its boulders along, and Undo turns them back', () => {
+  store.importLayout(monkeys2());
+  const s = logOld();
+  assert.deepEqual((({ added, reshaped, turned, removed }) => ({ added, reshaped, turned, removed }))(store.layoutUpdate(BUILT_IN_GYMS)),
+    { added: 0, reshaped: 0, turned: true, removed: 0 });
+  const r = store.importLayout(builtIn('boulder-monkeys'));
+  store.load();
+  assert.deepEqual(at(s.id), [15.97, 72.5]);
+  assert.equal(r.reshaped, 0);
+  assert.equal(store.layoutUpdate(BUILT_IN_GYMS), null);
+  assert.equal(store.gradeStyle(), 'font');
+  assert.equal(store.gradeOf(s).name, '5');   // keeps the grade it was logged with
+  assert.equal(store.gradeList().length, 18);
+  store.restoreLayout(r.previous);
+  store.load();
+  assert.deepEqual(at(s.id), [28.03, 8.5]);
+  assert.equal(store.gradeStyle(), 'number');
+  assert.equal(store.gradeList().length, 9);
+});
+
+test('going back to the turned gym turns its boulders, not those of the gym left', () => {
+  store.importLayout(monkeys2());
+  const s = logOld();
+  store.importLayout(builtIn('rocktown'));
+  const yellow = log('Yellow');
+  const r = store.importLayout(builtIn('boulder-monkeys'));
+  assert.deepEqual(at(s.id), [15.97, 72.5]);
+  assert.deepEqual(at(yellow.id), [1, 1]);
+  assert.equal(store.gradeStyle(), 'font');
+  store.restoreLayout(r.previous);
+  assert.deepEqual(at(s.id), [28.03, 8.5]);
+});
+
+test('a style chosen in Setup survives the change to Font grades, and later updates', () => {
+  store.importLayout(monkeys2());
+  store.setGradeStyle('colour');
+  store.importLayout(builtIn('boulder-monkeys'));
+  assert.equal(store.gradeStyle(), 'colour');
+  store.setGradeStyle('number');
+  store.importLayout(builtIn('boulder-monkeys'));
+  assert.equal(store.gradeStyle(), 'number');
 });

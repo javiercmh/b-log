@@ -75,42 +75,45 @@ export const BUILT_IN_GYMS = [
     format: 'b-log-layout',
     version: 1,
     id: 'boulder-monkeys',
-    revision: 2,
+    revision: 3,
     name: 'Boulder Monkeys Wien',
     cols: 44,
     rows: 81,
-    // Graded with numbers on the top hold: 1 = 4a–5a, 2 = 5a–5b, 3 = 5b–5c, 4 = 5c–6a, 5 = 6a–6b,
-    // 6 = 6b–6c, 7 = 6c–7a, 8 = 7a–7b+, 9 = 7b+–8a+ (bouldermonkeys.at, BM_Skala-Web.jpg).
-    gradeNumbers: 9,
-    // Traced from the gym's "Schraubplan" (January 2027), turned a quarter clockwise so it stands
-    // upright: the plan's left end is at the top, its bottom edge (entrance) on the left.
+    // Font grades on a tag at the top hold, in capitals, with a plain 4 as the easiest seen (wall photo, January
+    // 2027; bouldermonkeys.at/erstbesuch). The hardest is that of the older 1–9 sign (BM_Skala-Web.jpg, March 2025),
+    // which revisions 1 and 2 used.
+    gradeFont: '8A+',
+    regraded: { revision: 3, from: 'number' },
+    // Traced from the gym's "Schraubplan" (January 2027), turned a quarter anticlockwise so it stands
+    // upright with the entrance at the bottom: the plan's left end is at the bottom, its bottom edge on
+    // the right. Revisions 1 and 2 had it the other way up.
     // 1 grid unit = 12 px of the 1080 px wide plan, roughly 0.85 m. Walls follow the climbing face.
     // MW2 is the wheel, a round board on the inner wall. The back of Apex has no holds upstairs (Wukong's
     // was not seen in photos); below the Traverse is the children's cave, which the Schraubplan leaves out.
-    outline: [[32, 0], [32, 62], [44, 62], [44, 81], [15, 81], [15, 31], [0, 28], [3, 12], [3, 0]],
+    outline: [[12, 81], [12, 19], [0, 19], [0, 0], [29, 0], [29, 50], [44, 53], [41, 69], [41, 81]],
     zones: [
       // Main hall: King Louie to Big Foot, Apex + Wukong, Traverse, Monkey-Wheel
-      { kind: 'mat', points: [[32, 0], [32, 4], [29, 4], [28, 6], [28, 11], [30, 22], [30, 23], [31, 42], [31, 44], [30, 48], [31, 53], [30, 60], [28, 60], [27, 60], [27, 57], [26, 22], [25, 14], [23, 0]] },
-      { kind: 'mat', points: [[21, 18], [24, 28], [24, 33], [23, 35], [25, 36], [25, 45], [24, 47], [25, 53], [25, 60], [21, 60], [21, 54], [20, 52], [20, 45], [22, 44], [22, 39], [20, 38], [20, 35], [21, 32], [21, 28], [17, 19]] },
-      { kind: 'mat', points: [[18, 25], [19, 29], [18, 35], [19, 38], [20, 39], [20, 43], [18, 45], [18, 52], [19, 55], [21, 56], [21, 67], [18, 67], [18, 61], [17, 58], [17, 29], [7, 27], [6, 25]] },
-      { kind: 'mat', points: [[11, 17], [11, 20], [12, 22], [12, 25], [6, 25], [7, 27], [2, 26], [3, 19], [5, 17]] },
+      { kind: 'mat', points: [[12, 81], [12, 77], [15, 77], [16, 75], [16, 70], [14, 59], [14, 58], [13, 39], [13, 37], [14, 33], [13, 28], [14, 21], [16, 21], [17, 21], [17, 24], [18, 59], [19, 67], [21, 81]] },
+      { kind: 'mat', points: [[23, 63], [20, 53], [20, 48], [21, 46], [19, 45], [19, 36], [20, 34], [19, 28], [19, 21], [23, 21], [23, 27], [24, 29], [24, 36], [22, 37], [22, 42], [24, 43], [24, 46], [23, 49], [23, 53], [27, 62]] },
+      { kind: 'mat', points: [[26, 56], [25, 52], [26, 46], [25, 43], [24, 42], [24, 38], [26, 36], [26, 29], [25, 26], [23, 25], [23, 14], [26, 14], [26, 20], [27, 23], [27, 52], [37, 54], [38, 56]] },
+      { kind: 'mat', points: [[33, 64], [33, 61], [32, 59], [32, 56], [38, 56], [37, 54], [42, 55], [41, 62], [39, 64]] },
       // Back hall: Tensionboard, then Silberrücken and Top Out + Höhle
-      { kind: 'mat', points: [[44, 71], [44, 81], [35, 81], [35, 71]] },
-      { kind: 'mat', points: [[28, 71], [28, 73], [31, 74], [31, 79], [28, 80], [16, 80], [16, 76], [17, 74], [17, 68], [19, 68], [19, 71], [21, 76], [24, 74], [24, 72], [23, 71], [20, 71], [20, 68], [21, 69]] },
-      { kind: 'area', label: 'ENTRANCE', labelPos: [13, 8], points: [[23, 0], [25, 14], [15, 18], [3, 16], [3, 0]] }
+      { kind: 'mat', points: [[0, 10], [0, 0], [9, 0], [9, 10]] },
+      { kind: 'mat', points: [[16, 10], [16, 8], [13, 7], [13, 2], [16, 1], [28, 1], [28, 5], [27, 7], [27, 13], [25, 13], [25, 10], [23, 5], [20, 7], [20, 9], [21, 10], [24, 10], [24, 13], [23, 12]] },
+      { kind: 'area', label: 'ENTRANCE', labelPos: [31, 73], points: [[21, 81], [19, 67], [29, 63], [41, 65], [41, 81]] }
     ],
     walls: [
-      { code: 'KL', name: 'King Louie', color: '#ea8f10', labelPos: [25.5, 13], points: [[32, 4], [29, 4], [28, 6], [28, 11], [30, 22], [30, 23]] },
-      { code: 'BA', name: 'Bananarama', color: '#f7b750', labelPos: [27.5, 32], points: [[30, 23], [31, 42]] },
-      { code: 'BF', name: 'Big Foot', color: '#e64f43', labelPos: [27.5, 51], points: [[31, 42], [31, 44], [30, 48], [31, 53], [30, 60], [28, 60]] },
-      { code: 'AP', name: 'Apex', color: '#b38d70', labelPos: [23.5, 30], points: [[17, 19], [21, 28], [21, 32], [20, 35], [20, 38], [22, 39], [22, 43]] },
-      { code: 'WU', name: 'Wukong', color: '#6f3541', labelPos: [23, 50], points: [[22, 43], [22, 44], [20, 45], [20, 52], [21, 54], [21, 60], [23, 60]] },
-      { code: 'TR', name: 'Traverse (upper floor)', color: '#88c3dc', labelPos: [14, 44], points: [[17, 29], [17, 58], [18, 61], [18, 67]] },
-      { code: 'MW', name: 'Monkey-Wheel', color: '#8fa045', labelPos: [4.5, 23], points: [[17, 29], [2, 26], [3, 19], [5, 17]] },
-      { code: 'MW2', name: 'Boulder Monkey Wheel', color: '#8fa045', labelPos: [9.5, 21.5], points: [[12, 24], [7, 24]] },
-      { code: 'SI', name: 'Silberrücken', color: '#006f6b', labelPos: [27, 76.5], points: [[28, 71], [28, 73], [31, 74], [31, 79], [28, 80]] },
-      { code: 'TO', name: 'Top Out + Höhle', color: '#1ba1a1', labelPos: [18.5, 74], points: [[20, 68], [20, 71], [23, 71], [24, 72], [24, 74], [21, 76], [19, 71], [19, 68], [17, 68], [17, 74], [16, 76], [16, 80]] },
-      { code: 'TB', name: 'Tensionboard', color: '#e6d5c1', labelPos: [39, 76], points: [[42, 74], [42, 78]] }
+      { code: 'KL', name: 'King Louie', color: '#ea8f10', labelPos: [18.5, 68], points: [[12, 77], [15, 77], [16, 75], [16, 70], [14, 59], [14, 58]] },
+      { code: 'BA', name: 'Bananarama', color: '#f7b750', labelPos: [16.5, 49], points: [[14, 58], [13, 39]] },
+      { code: 'BF', name: 'Big Foot', color: '#e64f43', labelPos: [16.5, 30], points: [[13, 39], [13, 37], [14, 33], [13, 28], [14, 21], [16, 21]] },
+      { code: 'AP', name: 'Apex', color: '#b38d70', labelPos: [20.5, 51], points: [[27, 62], [23, 53], [23, 49], [24, 46], [24, 43], [22, 42], [22, 38]] },
+      { code: 'WU', name: 'Wukong', color: '#6f3541', labelPos: [21, 31], points: [[22, 38], [22, 37], [24, 36], [24, 29], [23, 27], [23, 21], [21, 21]] },
+      { code: 'TR', name: 'Traverse (upper floor)', color: '#88c3dc', labelPos: [30, 37], points: [[27, 52], [27, 23], [26, 20], [26, 14]] },
+      { code: 'MW', name: 'Monkey-Wheel', color: '#8fa045', labelPos: [39.5, 58], points: [[27, 52], [42, 55], [41, 62], [39, 64]] },
+      { code: 'MW2', name: 'Boulder Monkey Wheel', color: '#8fa045', labelPos: [34.5, 59.5], points: [[32, 57], [37, 57]] },
+      { code: 'SI', name: 'Silberrücken', color: '#006f6b', labelPos: [17, 4.5], points: [[16, 10], [16, 8], [13, 7], [13, 2], [16, 1]] },
+      { code: 'TO', name: 'Top Out + Höhle', color: '#1ba1a1', labelPos: [25.5, 7], points: [[24, 13], [24, 10], [21, 10], [20, 9], [20, 7], [23, 5], [25, 10], [25, 13], [27, 13], [27, 7], [28, 5], [28, 1]] },
+      { code: 'TB', name: 'Tensionboard', color: '#e6d5c1', labelPos: [5, 5], points: [[2, 7], [2, 3]] }
     ]
   }
 ];

@@ -452,10 +452,10 @@ const inkOn = (hex) => {
   return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#111111' : '#ffffff';
 };
 
-/** The difficulty number on a pin of radius `r`. */
+/** The difficulty (a number, or a Font grade like 6A+) on a pin of radius `r`. */
 function pinNumber(parent, { fill, fill2, number }, x, y, r) {
   const ink = fill ? inkOn(fill) : 'var(--text)';
-  const size = r * (number > 9 ? 1 : 1.3);
+  const size = r * [1.3, 1.05, 0.8][Math.min(3, String(number).length) - 1];
   el('text', {
     class: 'pin-number', x, y: y + size * 0.36, 'text-anchor': 'middle', 'font-size': size, fill: ink,
     // On two colours an outline keeps the number readable on both halves.

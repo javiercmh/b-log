@@ -52,6 +52,7 @@ over weeks and months.
   - **Number grades** (a gym that marks boulders 1–9, say): palette and sheets show neutral circles with
     the number, and a pin is the hold colour with the number on it inside a **thin neutral ring** (a hairline: its colour says nothing); result shapes
     are the same. Without a rating the ring is grey with no number, and the palette shows **–**. A number of merged pins then reads **×3**, so it is never taken for a grade.
+  - **Font grades** (6A+) look and behave like number grades everywhere, with the grade as the text.
   - **Tapping**: near a pin selects its route. Near a number zooms in until it splits, for a second
     tap on the wanted pin (routes no zoom can split are listed with **Sent / Tried** and **+ New
     route here**). On empty wall it starts a new route; far from any wall only shows a hint. A **wall
@@ -113,8 +114,8 @@ over weeks and months.
     the wall and colour counts; a map thumbnail (turned on its side when the gym is taller than
     wide) that opens **Map & walls**, a read-only map with the zone key and the wall legend
     (code + name); the **layout update** banner when there is one; and rows:
-    - **Difficulty** (the row shows the colours easy → hard, left to right, or "Numbers 1–9"): a
-      **Colours / Numbers** switch. Numbers only asks for the hardest grade (− / +, up to 20; one with
+    - **Difficulty** (the row shows the colours easy → hard, left to right, "Numbers 1–9" or "Font 4–8A+"): a
+      **Colours / Numbers / Font** switch. Numbers and Font only ask for the hardest grade (− / +, up to 20, or 8A+; one with
       logged boulders cannot be removed). Switching keeps the other list, so logged boulders keep the
       grade they were logged with, and switching back restores it. Only grades of the gym's own style can
       be picked for a boulder; those of the other style remain in the gym's history and rank as easier.
@@ -158,7 +159,7 @@ over weeks and months.
     under an old name still matches (walls keep their history); the rename itself reaches existing
     installs through a revision bump.
   - Built-in gyms so far: **RockTown Kaiserslautern** (`id: rocktown`, formerly "Rocktown") and
-    **Boulder Monkeys Wien** (`id: boulder-monkeys`, graded with numbers 1–9).
+    **Boulder Monkeys Wien** (`id: boulder-monkeys`, Font grades 4–8A+; numbers 1–9 before revision 3, which also turned the map upside down).
 
 Terminology: a **route** is a boulder on the wall; a **send** is one stored entry on it. A **top**
 is a completed climb (`flash` or `sent`); **every one counts**, repeats of a route too. `tried` is
@@ -242,7 +243,8 @@ as "Earlier gym") and the next change to the gym saves them.
 
 `grades` order is the difficulty order, easiest first. A gym that grades with numbers has
 `"gradeStyle": "number"` (absent = colours) and grades with a `"number"` (their `color` is never drawn);
-the list can hold both kinds. Screens use `store.gradeList()` (to log with) and `store.allGrades()`
+A gym with Font grades has `"gradeStyle": "font"` (since 0.18; older versions report such a file as damaged) and grades
+with `"font": true`, the grade as `name` and its rank in `FONT_GRADES` (`store.js`) as `number`. The list can hold all kinds (`gradeKind()`). Screens use `store.gradeList()` (to log with) and `store.allGrades()`
 (history), not `gym.grades`. Hold colours are not part of the gym (see
 `settings.json`); a gym file written before v0.8 may still contain `holds`, which load moves to
 `settings.json` once (settings first, ids kept; if `settings.json` is damaged they stay in the
@@ -275,8 +277,11 @@ recolouring, moving and marking gone write all of them at once (`updateRoutes`).
 Built-in layouts also carry `"id"` (permanent) and `"revision"` (integer ≥ 1), and optionally
 `"formerNames"` (earlier names of the same gym, matched case-insensitively like the name). Walls may carry
 `code` (up to 8 characters, the wall's identity across revisions), `color` and `labelPos`.
-A gym that grades with numbers has `"gradeNumbers": 9` (the hardest, 1–20) instead of `grades`. Loading a
-layout sets the gym's grade style, except that an update of the same built-in gym keeps the one chosen in Setup.
+A gym that grades with numbers has `"gradeNumbers": 9` (the hardest, 1–20) instead of `grades`; one with Font grades
+has `"gradeFont": "8A+"` (the hardest; the scale starts at 4). Loading a layout sets the gym's grade style, except that an update of
+the same built-in gym keeps the one chosen in Setup. When the gym itself changed its grading, `"regraded": { "revision": 3, "from": "number" }`
+moves installs from before that revision that still have the old style; logged boulders keep their old grade.
+A layout whose walls are the old ones turned by 180° on the same grid turns the logged boulders with them (`isTurned()`); any other rotation would misplace them.
 Validated on upload: grid 4–100, up to 200 walls (a file needs walls or an outline), 1–100 integer
 points per wall inside the grid, an optional name (trimmed, up to 60 characters), an optional outline of 3–100 such points, files up to 1 MiB.
 

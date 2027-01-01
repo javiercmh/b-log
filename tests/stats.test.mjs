@@ -90,6 +90,7 @@ test('a grade is placed on its own gym\'s scale, so scales of different length l
   assert.deepEqual(numbers.map((g) => third(g.id, numbers)), [0, 0, 0, 1, 1, 1, 2, 2, 2]);
   // Grades of the other style don't stretch the scale, and no rating has no place on it.
   assert.equal(gradeLevel('n5', [...colours, ...numbers]), 0.5);
+  assert.equal(gradeLevel('n5', [...numbers, { id: 'f1', number: 1, font: true }]), 0.5);
   assert.equal(gradeLevel(null, numbers), null);
 });
 

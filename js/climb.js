@@ -136,10 +136,10 @@ const holdColor = (id) => store.hold(id)?.color || null;
 const holdColor2 = (id) => store.hold(id)?.color2 || null;
 const holdsText = (id) => (store.hold(id) ? `${store.hold(id).name} holds` : null);   // null: logged before they were required
 const routeName = (s) => [holdsText(s.holdId), gradeLabel(store.gradeOf(s) || NO_GRADE)].filter(Boolean).join(' · ');
-/** How a boulder's pin looks: a colour grade is the ring's colour, a number grade stands on the pin. */
+/** How a boulder's pin looks: a colour grade is the ring's colour, a number or Font grade stands on the pin. */
 const look = (s) => {
   const g = store.gradeOf(s) || NO_GRADE;
-  return { ring: g.number ? 'var(--text)' : g.color, number: g.number || null, fill: holdColor(s.holdId), fill2: holdColor2(s.holdId) };
+  return { ring: g.number ? 'var(--text)' : g.color, number: g.number ? g.name : null, fill: holdColor(s.holdId), fill2: holdColor2(s.holdId) };
 };
 const icon = (s, result) => pinIcon({ ...look(s), result });
 
@@ -499,7 +499,7 @@ function placeSheet() {
   const wall = store.wall(placing.wallId);
   const dots = (label, list, current, pick) => h('div', { class: list[0]?.number ? 'dots nums' : 'dots', role: 'radiogroup', 'aria-label': label },
     ...list.map((c) => h('button', {
-      type: 'button', class: 'dot-btn', role: 'radio', 'aria-label': gradeLabel(c), 'aria-checked': String(c.id === current),
+      type: 'button', class: c.number && c.name.length > 2 ? 'dot-btn long' : 'dot-btn', role: 'radio', 'aria-label': gradeLabel(c), 'aria-checked': String(c.id === current),
       ...(c.number ? { text: c.name } : { style: `background:${paint(c)}` }), onclick: () => { pick(c.id); placeSheet(); renderMap(); }
     })));
   const tip = h('p', { class: 'muted', text: placing.holdId ? 'Drag the pin, or tap the wall, to place it exactly.' : 'Pick the hold colour. Drag the pin to move it.' });

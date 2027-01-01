@@ -1,12 +1,12 @@
 // progress.js — the Progress screen: climbing frequency, headline tiles and a stacked bar chart of tops per period.
 // Bar colours are the gym's own grade colours (identity is fixed by the hold colour), so the
 // legend, per-bar details and the table view always carry the grade names as well.
-// Number grades have no colour of their own: they get shades of the accent, stronger = harder.
+// Number and Font grades have no colour of their own: they get shades of the accent, stronger = harder.
 // Difficulties are never mixed across gyms: "All gyms" splits tops by gym and compares grades only by their
 // place on each gym's own scale (levels.js); a chosen gym shows its own grades. Untracked gyms are left out.
 
 import * as store from './store.js';
-import { NO_GRADE, topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart, frequency, isTop, gradeLevel, levelBuckets } from './stats.js';
+import { NO_GRADE, topBuckets, summary, firstTopIds, gradeCounts, niceScale, localIso, parseIso, addDays, weekStart, monthStart, frequency, isTop, gradeLevel, gradeKind, levelBuckets } from './stats.js';
 import { $, h, svg, gradeLabel } from './dom.js';
 import { sideBySideCard, levelCard } from './levels.js';
 
@@ -23,11 +23,11 @@ function shade(number, top) {
     : `color-mix(in srgb, var(--text) ${Math.round(140 * (t - 0.5))}%, var(--accent))`;
 }
 
-/** A gym's grades, with number grades given the shade they are charted in. */
+/** A gym's grades, with number and Font grades given the shade they are charted in. */
 function chartGrades(gymId) {
   const all = store.allGrades(gymId);
-  const top = Math.max(...all.map((g) => g.number || 0));
-  return all.map((g) => (g.number ? { ...g, color: shade(g.number, top) } : g));
+  const top = (kind) => Math.max(...all.filter((g) => gradeKind(g) === kind).map((g) => g.number));
+  return all.map((g) => (g.number ? { ...g, color: shade(g.number, top(gradeKind(g))) } : g));
 }
 
 /** How gyms are told apart in the chart: the accent, fading towards the card. Always named in the legend. */

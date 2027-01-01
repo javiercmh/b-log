@@ -5,6 +5,9 @@ export const RESULTS = ['flash', 'sent', 'tried'];
 /** Stands in for the difficulty of a boulder without a rating (`gradeId: null`). Never stored in a gym. */
 export const NO_GRADE = { id: null, name: 'No rating', color: '#8b8a84' };
 
+/** How a grade is written: 'colour', 'number' (1, 2, …) or 'font' (6A+). The last two have a rank in `number`. */
+export const gradeKind = (g) => (g.font ? 'font' : g.number ? 'number' : 'colour');
+
 /** A top is a completed boulder: flashed or sent. Every time counts, repeats of a route too. */
 export function isTop(send) {
   return send.result === 'flash' || send.result === 'sent';
@@ -128,12 +131,12 @@ export function topBuckets(sends, period, count, today) {
 /**
  * Where a grade stands at its own gym, from 0 (easiest) to 1 (hardest): the middle of its share of the
  * scale, so a gym with 6 grades compares with one of 9. `grades` is that gym's list, easiest first; only
- * grades of the same kind (numbers or colours) count. Null for a grade that is not on it.
+ * grades of the same kind (colours, numbers or Font) count. Null for a grade that is not on it.
  */
 export function gradeLevel(gradeId, grades) {
   const grade = grades.find((g) => g.id === gradeId);
   if (!grade) return null;
-  const scale = grades.filter((g) => Boolean(g.number) === Boolean(grade.number));
+  const scale = grades.filter((g) => gradeKind(g) === gradeKind(grade));
   return (scale.indexOf(grade) + 0.5) / scale.length;
 }
 

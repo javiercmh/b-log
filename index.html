@@ -156,9 +156,10 @@
         <div class="segmented wide" id="grade-style" role="radiogroup" aria-label="How this gym shows difficulty">
           <button class="seg" data-grade-style="colour" role="radio">Colours</button>
           <button class="seg" data-grade-style="number" role="radio">Numbers</button>
+          <button class="seg" data-grade-style="font" role="radio">Font</button>
         </div>
         <div id="grade-numbers" hidden>
-          <p class="muted">For gyms that mark each boulder with a number. 1 is the easiest.</p>
+          <p class="muted" id="grade-numbers-hint"></p>
           <div class="row-between">
             <b id="grade-top-label">Hardest grade</b>
             <div class="stepper" role="group" aria-labelledby="grade-top-label">
