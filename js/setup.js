@@ -92,8 +92,18 @@ export function init() {
   });
   const updateScreens = createUpdates({ updates, name: 'B-log', toast });
   updateScreens.start();
+  updateScreens.attachPull({
+    target: $('pane-climb'),
+    enabled: () => store.settings.pullToCheckUpdates !== false && !store.corrupt.size,
+    ignore: (node) => Boolean(node?.closest?.('.map-host'))
+  });
   $('btn-host-updates')?.addEventListener('click', () => {
     updateScreens.open().catch((err) => toast(err.message));
+  });
+  $('pull-to-check-updates')?.addEventListener('change', (e) => {
+    if (!attempt(() => store.setPullToCheckUpdates(e.target.checked))) {
+      e.target.checked = store.settings.pullToCheckUpdates !== false;
+    }
   });
 
   window.addEventListener('app2:settings', refreshHostControls);
@@ -131,6 +141,8 @@ export async function refreshHostControls() {
   const backupBtn = $('btn-host-backup');
   const updatesBtn = $('btn-host-updates');
   const updatesSub = $('host-updates-sub');
+  const pullRow = $('pull-to-check-updates-row');
+  const pullToggle = $('pull-to-check-updates');
   if (!section) return;
 
   let status = null;
@@ -143,6 +155,8 @@ export async function refreshHostControls() {
 
   if (backupBtn) backupBtn.hidden = !showBackup;
   if (updatesBtn) updatesBtn.hidden = !showUpdates;
+  if (pullRow) pullRow.hidden = !showUpdates;
+  if (pullToggle) pullToggle.checked = store.settings.pullToCheckUpdates !== false;
 
   let updateInfo = null;
   if (showUpdates) {
@@ -156,7 +170,7 @@ export async function refreshHostControls() {
   }
 
   hasAvailableUpdate = Boolean(updateInfo?.availableVersion || updateInfo?.hostAvailableVersion);
-  const visibleRows = [backupBtn, updatesBtn].filter((el) => el && !el.hidden);
+  const visibleRows = [backupBtn, updatesBtn, pullRow].filter((el) => el && !el.hidden);
   visibleRows.forEach((el, index) => { el.style.borderTop = index === 0 ? 'none' : ''; });
   section.hidden = visibleRows.length === 0;
   renderRowApp();
@@ -348,6 +362,8 @@ export function render() {
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-checked', String(on));
     }
+    const pullToggle = $('pull-to-check-updates');
+    if (pullToggle) pullToggle.checked = store.settings.pullToCheckUpdates !== false;
   }
 }
 

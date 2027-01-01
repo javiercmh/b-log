@@ -40,7 +40,7 @@ function defaultHolds() {
 }
 
 export const THEMES = ['system', 'light', 'dark'];
-export const DEFAULT_SETTINGS = { version: 1, theme: 'system', holds: defaultHolds() };
+export const DEFAULT_SETTINGS = { version: 1, theme: 'system', holds: defaultHolds(), pullToCheckUpdates: true };
 
 export const MIN_GRID = 4;
 export const MAX_GRID = 100;
@@ -172,6 +172,7 @@ export function load() {
     savedHolds = st.value.holds !== undefined;
   } else corrupt.add(FILES.settings);
   if (!THEMES.includes(settings.theme)) settings = { ...settings, theme: 'system' };
+  if (typeof settings.pullToCheckUpdates !== 'boolean') settings = { ...settings, pullToCheckUpdates: true };
   if (settings.untracked !== undefined && !(Array.isArray(settings.untracked) && settings.untracked.every((x) => typeof x === 'string'))) {
     settings = { ...settings, untracked: [] };
   }
@@ -423,6 +424,10 @@ export function setGradeNumbers(top) {
 export function setTheme(theme) {
   if (!THEMES.includes(theme)) throw new Error('Unknown theme.');
   commitSettings({ ...settings, theme });
+}
+
+export function setPullToCheckUpdates(enabled) {
+  commitSettings({ ...settings, pullToCheckUpdates: Boolean(enabled) });
 }
 
 // --- Sends ---
