@@ -5,7 +5,7 @@ import * as store from './store.js';
 import { createMap, pinIcon, flashIcon } from './map.js';
 import { snapToWall, wallExtent, wallLength, distanceAlong, pointAlong, spread } from './geometry.js';
 import { NO_GRADE, gradeCounts, localIso, addDays, parseIso, isTop, routesOn, routeKey, RESULTS } from './stats.js';
-import { $, h, toast, attempt, namedSwatch, countSwatch, gradeLabel, lineIcon, paint } from './dom.js';
+import { $, h, toast, attempt, namedSwatch, countSwatch, gradeLabel, lineIcon } from './dom.js';
 
 const TOUCH = 22;        // screen pixels: how far from a pin or wall a tap still counts
 const GAP = 0.5;         // grid units: routes are shown at least this far apart along their wall
@@ -497,18 +497,23 @@ function openEdit(key) {
 
 function placeSheet() {
   const wall = store.wall(placing.wallId);
-  const dots = (label, list, current, pick) => h('div', { class: list[0]?.number ? 'dots nums' : 'dots', role: 'radiogroup', 'aria-label': label },
-    ...list.map((c) => h('button', {
-      type: 'button', class: c.number && c.name.length > 2 ? 'dot-btn long' : 'dot-btn', role: 'radio', 'aria-label': gradeLabel(c), 'aria-checked': String(c.id === current),
-      ...(c.number ? { text: c.name } : { style: `background:${paint(c)}` }), onclick: () => { pick(c.id); placeSheet(); renderMap(); }
-    })));
+  const pick = (patch) => { Object.assign(placing, patch); placeSheet(); renderMap(); };
+  const pickGrade = (g) => pick({ gradeId: placing.gradeId === g.id ? null : g.id });
+  const grades = store.gradeList(store.gymOf(placing));
+  const ranked = Boolean(grades[0]?.number);   // numbers and Font grades: small circles, to fit many; colours have names below
   const tip = h('p', { class: 'muted', text: placing.holdId ? 'Drag the pin, or tap the wall, to place it exactly.' : 'Pick the hold colour. Drag the pin to move it.' });
   const kicker = `New route${wall?.code ? ` · ${wall.code}` : ''}`;
   sheet(kicker, wall?.name || 'Wall', tip,
     h('span', { class: 'sheet-label', text: 'Holds' }),
-    dots('Hold colour', store.colours('holds'), placing.holdId, (id) => { placing.holdId = id; }),
+    h('div', { class: 'swatch-grid', role: 'radiogroup', 'aria-label': 'Hold colour' }, ...store.colours('holds').map((c) =>
+      namedSwatch(c, c.id === placing.holdId, () => pick({ holdId: c.id })))),
     difficultyLabel(),
-    dots('Difficulty', store.gradeList(store.gymOf(placing)), placing.gradeId, (id) => { placing.gradeId = placing.gradeId === id ? null : id; }),
+    h('div', { class: ranked ? 'dots nums' : 'swatch-grid', role: 'radiogroup', 'aria-label': 'Difficulty' }, ...grades.map((g) => (ranked
+      ? h('button', {
+        type: 'button', class: g.name.length > 2 ? 'dot-btn long' : 'dot-btn', role: 'radio', 'aria-label': gradeLabel(g),
+        'aria-checked': String(g.id === placing.gradeId), text: g.name, onclick: () => pickGrade(g)
+      })
+      : namedSwatch(g, g.id === placing.gradeId, () => pickGrade(g))))),
     results(placing, [['flash', 'Flash'], ['sent', 'Sent'], ['tried', 'Tried']], saveNew, !placing.holdId));
 }
 

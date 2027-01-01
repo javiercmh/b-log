@@ -33,10 +33,28 @@ export const DEFAULT_GYM = {
 function defaultHolds() {
   return [
     ['red', 'Red', '#dc2626'], ['orange', 'Orange', '#f97316'], ['yellow', 'Yellow', '#facc15'],
-    ['green', 'Green', '#16a34a'], ['turquoise', 'Turquoise', '#14b8a6'], ['blue', 'Blue', '#2563eb'],
+    ['green', 'Green', '#15803d'], ['turquoise', 'Cyan', '#22d3ee'], ['blue', 'Blue', '#2563eb'],
     ['purple', 'Purple', '#9333ea'], ['pink', 'Pink', '#ec4899'], ['black', 'Black', '#111111'],
     ['white', 'White', '#f8fafc'], ['grey', 'Grey', '#9ca3af'], ['brown', 'Brown', '#92400e']
   ].map(([id, name, color]) => ({ id: `h_${id}`, name, color }));
+}
+
+// Default green and turquoise (now Cyan) up to 0.18.0, too alike to tell apart. Saved lists still hold them.
+const OLD_HOLD_COLOURS = { '#16a34a': '#15803d', '#14b8a6': '#22d3ee' };
+
+/** Brings untouched default holds, and two-colour copies of them, to the current colours and name. Ids and own names stay. */
+function refreshHolds(holds) {
+  const swap = (hex) => OLD_HOLD_COLOURS[hex.toLowerCase()] || hex;
+  return holds.map((c) => {
+    if (!c.color2 && c.id !== 'h_green' && c.id !== 'h_turquoise') return c;
+    const next = { ...c, color: swap(c.color) };
+    if (next.color !== c.color) next.name = c.name.replace(/^Turquoise(?=$|\/)/, 'Cyan');
+    if (c.color2) {
+      next.color2 = swap(c.color2);
+      if (next.color2 !== c.color2) next.name = next.name.replace(/\/turquoise$/, '/cyan');
+    }
+    return next;
+  });
 }
 
 export const THEMES = ['system', 'light', 'dark'];
@@ -193,6 +211,7 @@ export function load() {
       if (!moved) gym = { ...gym, holds: legacyHolds };
     }
   }
+  settings = { ...settings, holds: refreshHolds(settings.holds) };   // saved with the next settings change
 }
 
 function write(path, value) {

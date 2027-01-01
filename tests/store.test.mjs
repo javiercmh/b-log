@@ -154,6 +154,25 @@ test('hold colours stay in the gym file while a damaged settings file blocks the
   assert.deepEqual(JSON.parse(files.get(store.FILES.gym)).holds, holds);
 });
 
+test('saved green and turquoise holds from before 0.18.1 get the new colours, own choices stay', () => {
+  const holds = [
+    { id: 'h_green', name: 'Dark green', color: '#16a34a' }, { id: 'h_turquoise', name: 'Turquoise', color: '#14b8a6' },
+    { id: 'h_two', name: 'Green/white', color: '#16a34a', color2: '#f8fafc' }, { id: 'h_own', name: 'Own', color: '#16a34a' },
+    { id: 'h_mix', name: 'Turquoise/white', color: '#14b8a6', color2: '#f8fafc' }, { id: 'h_mix2', name: 'Red/turquoise', color: '#dc2626', color2: '#14b8a6' }
+  ];
+  files.set(store.FILES.settings, JSON.stringify({ version: 1, holds }));
+  store.load();
+  assert.equal(store.corrupt.size, 0);
+  assert.deepEqual(store.colours('holds').map((c) => c.color), ['#15803d', '#22d3ee', '#15803d', '#16a34a', '#22d3ee', '#dc2626']);
+  assert.equal(store.hold('h_mix2').color2, '#22d3ee');
+  assert.deepEqual(store.colours('holds').map((c) => c.name), ['Dark green', 'Cyan', 'Green/white', 'Own', 'Cyan/white', 'Red/cyan']);
+  store.updateColour('holds', 'h_green', { color: '#00ff00' });
+  store.updateColour('holds', 'h_turquoise', { name: 'Turquoise' });
+  store.load();
+  assert.deepEqual(store.colours('holds').map((c) => c.color), ['#00ff00', '#22d3ee', '#15803d', '#16a34a', '#22d3ee', '#dc2626']);
+  assert.equal(store.hold('h_turquoise').name, 'Turquoise');
+});
+
 test('a layout file round-trips and rejects broken files', () => {
   store.addWall('Slab', [[0, 0], [4, 0]]);
   const text = JSON.stringify(store.layoutFile());

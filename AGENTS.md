@@ -63,7 +63,7 @@ over weeks and months.
     before the first tap, a number's included. Panning and pinching keep the selection. **Drag the
     pin** to move the route (a second finger cancels the drag): saved on release, with **Undo** in the sheet.
   - **New route**: the map zooms onto the spot above a sheet that does not block it. Drag the pin or
-    tap a wall to place it, choose the hold colour, optionally the difficulty (tap again to clear) and
+    tap a wall to place it, choose the hold colour, optionally the difficulty (tap again to clear; colours have their name below) and
     **Flash / Sent / Tried**, which saves and shows an Undo toast. The three are disabled until a hold colour is picked.
   - **Route sheet**: its history, **Sent it / Sent again** and **Tried** for the shown day, **Edit**
     (holds, difficulty, each day's outcome, delete an entry) and **Remove**, which asks why: **It's off the wall** (today only; leaves the map, history is
@@ -130,7 +130,8 @@ over weeks and months.
       files. Maps are designed externally (e.g. with AI) as JSON layout files rather than drawn
       in-app. A B-log `gym.json` is accepted as an upload too. Share is hidden where
       `share.available` is false; Save falls back to a browser download in previews.
-  - **All gyms → Hold colours** (the row shows the colours): starts with 12 common hold colours;
+  - **All gyms → Hold colours** (the row shows the colours): starts with 12 common hold colours,
+    which must be easy to tell apart (when a default changes, `refreshHolds` in `store.js` updates saved lists);
     rename, recolour, drag to reorder, add or remove. The order is the order of the swatches in
     the sheet. A **+** beside a colour adds a **two-colour copy** below it (white or black as the
     second colour, both changeable; the name follows the second colour until renamed). The plain
